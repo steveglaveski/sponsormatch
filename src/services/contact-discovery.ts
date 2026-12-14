@@ -57,6 +57,28 @@ export interface ContactInfo {
   verified?: boolean;
 }
 
+interface HunterEmail {
+  department?: string;
+  confidence?: number;
+  value?: string;
+  first_name?: string;
+  last_name?: string;
+  position?: string;
+  verification?: { status?: string };
+}
+
+function sortHunterEmails(emails: HunterEmail[]): HunterEmail[] {
+  const priorityDepts = ["marketing", "executive", "sales", "management"];
+  return [...emails].sort((a, b) => {
+    const indexA = priorityDepts.indexOf(a.department || "");
+    const indexB = priorityDepts.indexOf(b.department || "");
+    if (indexA !== -1 && indexB !== -1) return indexA - indexB;
+    if (indexA !== -1) return -1;
+    if (indexB !== -1) return 1;
+    return (b.confidence || 0) - (a.confidence || 0);
+  });
+}
+
 interface DiscoveryResult {
   contacts: ContactInfo[];
   websiteData?: {
@@ -431,26 +453,13 @@ async function findEmailViaHunter(websiteUrl: string): Promise<ContactInfo[]> {
     const data = await response.json();
 
     if (data.data?.emails?.length > 0) {
-      // Prioritize by department
-      const priorityDepts = ["marketing", "executive", "sales", "management"];
-
-      const sorted = [...data.data.emails].sort((a: any, b: any) => {
-        const indexA = priorityDepts.indexOf(a.department || "");
-        const indexB = priorityDepts.indexOf(b.department || "");
-        if (indexA !== -1 && indexB !== -1) return indexA - indexB;
-        if (indexA !== -1) return -1;
-        if (indexB !== -1) return 1;
-        return (b.confidence || 0) - (a.confidence || 0);
-      });
+      const sorted = sortHunterEmails(data.data.emails);
 
       // Take top 3 results
       for (const result of sorted.slice(0, 3)) {
+        const score = result.confidence ?? 0;
         const confidence =
-          result.confidence > 80
-            ? "high"
-            : result.confidence > 50
-              ? "medium"
-              : "low";
+          score > 80 ? "high" : score > 50 ? "medium" : "low";
 
         contacts.push({
           email: result.value,
@@ -499,26 +508,13 @@ async function findEmailByCompanyName(companyName: string): Promise<ContactInfo[
     }
 
     if (data.data?.emails?.length > 0) {
-      // Prioritize by department
-      const priorityDepts = ["marketing", "executive", "sales", "management"];
-
-      const sorted = [...data.data.emails].sort((a: any, b: any) => {
-        const indexA = priorityDepts.indexOf(a.department || "");
-        const indexB = priorityDepts.indexOf(b.department || "");
-        if (indexA !== -1 && indexB !== -1) return indexA - indexB;
-        if (indexA !== -1) return -1;
-        if (indexB !== -1) return 1;
-        return (b.confidence || 0) - (a.confidence || 0);
-      });
+      const sorted = sortHunterEmails(data.data.emails);
 
       // Take top 2 results
       for (const result of sorted.slice(0, 2)) {
+        const score = result.confidence ?? 0;
         const confidence =
-          result.confidence > 80
-            ? "high"
-            : result.confidence > 50
-              ? "medium"
-              : "low";
+          score > 80 ? "high" : score > 50 ? "medium" : "low";
 
         contacts.push({
           email: result.value,
