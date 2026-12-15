@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { MarketingHeader } from "@/components/marketing-header";
 
 export const metadata = {
   title: "Contact Us | SponsorMatch",
@@ -7,23 +8,8 @@ export const metadata = {
 
 export default function ContactPage() {
   return (
-    <div className="min-h-screen bg-white">
-      {/* Navigation */}
-      <nav className="border-b">
-        <div className="container mx-auto flex h-16 items-center justify-between px-4">
-          <Link href="/" className="text-xl font-bold text-blue-600">
-            SponsorMatch
-          </Link>
-          <div className="flex items-center gap-4">
-            <Link
-              href="/login"
-              className="text-sm font-medium text-neutral-600 hover:text-neutral-900"
-            >
-              Sign in
-            </Link>
-          </div>
-        </div>
-      </nav>
+    <div className="min-h-screen bg-background">
+      <MarketingHeader />
 
       {/* Content */}
       <main className="container mx-auto max-w-2xl px-4 py-16">
@@ -36,9 +22,9 @@ export default function ContactPage() {
 
         <div className="bg-neutral-50 rounded-lg p-8 text-center">
           <div className="mb-6">
-            <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
+            <div className="w-16 h-16 bg-secondary rounded-full flex items-center justify-center mx-auto mb-4">
               <svg
-                className="w-8 h-8 text-blue-600"
+                className="w-8 h-8 text-primary"
                 fill="none"
                 stroke="currentColor"
                 viewBox="0 0 24 24"
@@ -57,7 +43,7 @@ export default function ContactPage() {
 
           <a
             href="mailto:steve@collectivecamp.us"
-            className="inline-flex items-center gap-2 text-lg text-blue-600 hover:text-blue-800 font-medium"
+            className="inline-flex items-center gap-2 text-lg text-primary hover:text-primary font-medium"
           >
             <svg
               className="w-5 h-5"
@@ -86,7 +72,7 @@ export default function ContactPage() {
             <div>
               <p className="font-medium text-neutral-900">How do I get started?</p>
               <p className="text-sm text-neutral-600">
-                Simply <Link href="/signup" className="text-blue-600 hover:underline">create a free account</Link> and
+                Simply <Link href="/signup" className="text-primary hover:underline">create a free account</Link> and
                 start searching for sponsors in your area.
               </p>
             </div>
@@ -99,7 +85,7 @@ export default function ContactPage() {
             <div>
               <p className="font-medium text-neutral-900">Is my data secure?</p>
               <p className="text-sm text-neutral-600">
-                Absolutely. Read our <Link href="/privacy" className="text-blue-600 hover:underline">Privacy Policy</Link> to
+                Absolutely. Read our <Link href="/privacy" className="text-primary hover:underline">Privacy Policy</Link> to
                 learn how we protect your information.
               </p>
             </div>
@@ -107,7 +93,7 @@ export default function ContactPage() {
         </div>
 
         <div className="mt-12 pt-8 border-t text-center">
-          <Link href="/" className="text-blue-600 hover:underline">
+          <Link href="/" className="text-primary hover:underline">
             &larr; Back to Home
           </Link>
         </div>

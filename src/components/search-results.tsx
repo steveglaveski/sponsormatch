@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { ExternalLink, List, Map as MapIcon, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -49,142 +50,163 @@ interface SearchResultsProps {
   };
 }
 
+function placeLabel(address: SearchResultsProps["results"]["address"]) {
+  const place = [address.suburb, address.state].filter((part) => part && part.trim()).join(", ");
+  return place || address.formattedAddress || "your search area";
+}
+
 export function SearchResults({ results }: SearchResultsProps) {
   const router = useRouter();
   const [selectedSport, setSelectedSport] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<"list" | "map">("list");
 
-  // Get unique sports for filtering
   const sports = Array.from(
-    new Set(results.clubs.map((c) => c.sport).filter(Boolean))
+    new Set(results.clubs.map((club) => club.sport).filter(Boolean))
   ).sort() as string[];
 
-  // Filter clubs by selected sport
   const filteredClubs = selectedSport
-    ? results.clubs.filter((c) => c.sport === selectedSport)
+    ? results.clubs.filter((club) => club.sport === selectedSport)
     : results.clubs;
-
-  const handleClubSelect = (clubId: string) => {
-    router.push(`/sponsors/${clubId}`);
-  };
 
   return (
     <div className="space-y-6">
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div>
-              <CardTitle>Search Results</CardTitle>
+              <CardTitle>Nearby clubs</CardTitle>
               <CardDescription>
-                Found {results.totalFound} sports clubs near{" "}
-                {results.address.suburb}, {results.address.state}
+                {results.totalFound === 0
+                  ? `No sports clubs found near ${placeLabel(results.address)}.`
+                  : `${filteredClubs.length} of ${results.totalFound} clubs near ${placeLabel(results.address)}.`}
               </CardDescription>
             </div>
-            <div className="flex gap-1 rounded-lg border p-1">
+            <div className="flex gap-1 self-start rounded-lg border p-1" role="group" aria-label="Result view">
               <Button
+                type="button"
                 variant={viewMode === "list" ? "secondary" : "ghost"}
                 size="sm"
                 onClick={() => setViewMode("list")}
+                aria-pressed={viewMode === "list"}
               >
-                <svg
-                  className="h-4 w-4"
-                  xmlns="http://www.w3.org/2000/svg"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M4 6h16M4 10h16M4 14h16M4 18h16"
-                  />
-                </svg>
+                <List />
+                List
               </Button>
               <Button
+                type="button"
                 variant={viewMode === "map" ? "secondary" : "ghost"}
                 size="sm"
                 onClick={() => setViewMode("map")}
+                aria-pressed={viewMode === "map"}
               >
-                <svg
-                  className="h-4 w-4"
-                  xmlns="http://www.w3.org/2000/svg"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"
-                  />
-                </svg>
+                <MapIcon />
+                Map
               </Button>
             </div>
           </div>
         </CardHeader>
         <CardContent>
-          {/* Sport filter */}
           {sports.length > 0 && (
-            <div className="mb-4 flex flex-wrap gap-2">
-              <Badge
+            <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Filter by sport">
+              <Button
+                type="button"
+                size="sm"
                 variant={selectedSport === null ? "default" : "outline"}
-                className="cursor-pointer"
                 onClick={() => setSelectedSport(null)}
+                aria-pressed={selectedSport === null}
               >
                 All ({results.clubs.length})
-              </Badge>
+              </Button>
               {sports.map((sport) => (
-                <Badge
+                <Button
                   key={sport}
+                  type="button"
+                  size="sm"
                   variant={selectedSport === sport ? "default" : "outline"}
-                  className="cursor-pointer"
                   onClick={() => setSelectedSport(sport)}
+                  aria-pressed={selectedSport === sport}
                 >
-                  {sport} ({results.clubs.filter((c) => c.sport === sport).length})
-                </Badge>
+                  {sport} ({results.clubs.filter((club) => club.sport === sport).length})
+                </Button>
               ))}
             </div>
           )}
 
-          {/* View content */}
-          {viewMode === "list" ? (
-            <div className="rounded-md border">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Club</TableHead>
-                    <TableHead>Sport</TableHead>
-                    <TableHead>Distance</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredClubs.length === 0 ? (
+          {filteredClubs.length === 0 ? (
+            <div className="rounded-xl border border-dashed px-6 py-12 text-center">
+              <MapPin className="mx-auto size-8 text-muted-foreground" aria-hidden />
+              <h3 className="mt-3 text-lg font-semibold">No clubs in this view</h3>
+              <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
+                {results.totalFound === 0
+                  ? "Try a larger radius, or search a nearby suburb. Rural areas sometimes have fewer clubs listed on Google."
+                  : "Nothing matches this sport filter."}
+              </p>
+            </div>
+          ) : viewMode === "map" ? (
+            <ClubMap
+              clubs={filteredClubs}
+              centerLat={results.address.latitude}
+              centerLng={results.address.longitude}
+              onClubSelect={(clubId) => router.push(`/sponsors/${clubId}`)}
+            />
+          ) : (
+            <>
+              <ul className="space-y-3 md:hidden">
+                {filteredClubs.map((club) => (
+                  <li key={club.id} className="rounded-xl border p-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="font-medium">{club.name}</p>
+                        {club.address && (
+                          <p className="mt-1 text-sm text-muted-foreground">{club.address}</p>
+                        )}
+                      </div>
+                      <span className="shrink-0 text-sm text-muted-foreground">{club.distanceKm} km</span>
+                    </div>
+                    <div className="mt-3">
+                      {club.sport ? <Badge variant="secondary">{club.sport}</Badge> : <span className="text-sm text-muted-foreground">Sport unknown</span>}
+                    </div>
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      {club.website && (
+                        <Button variant="outline" size="sm" asChild>
+                          <a href={club.website} target="_blank" rel="noopener noreferrer">
+                            Website
+                            <ExternalLink />
+                          </a>
+                        </Button>
+                      )}
+                      <Button size="sm" asChild>
+                        <Link href={`/sponsors/${club.id}`}>View sponsors</Link>
+                      </Button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+
+              <div className="hidden overflow-x-auto rounded-xl border md:block">
+                <Table>
+                  <TableHeader>
                     <TableRow>
-                      <TableCell colSpan={4} className="text-center text-neutral-500">
-                        No clubs found
-                      </TableCell>
+                      <TableHead>Club</TableHead>
+                      <TableHead>Sport</TableHead>
+                      <TableHead>Distance</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
-                  ) : (
-                    filteredClubs.map((club) => (
+                  </TableHeader>
+                  <TableBody>
+                    {filteredClubs.map((club) => (
                       <TableRow key={club.id}>
                         <TableCell>
-                          <div>
-                            <div className="font-medium">{club.name}</div>
-                            {club.address && (
-                              <div className="text-sm text-neutral-500">
-                                {club.address}
-                              </div>
-                            )}
-                          </div>
+                          <div className="font-medium">{club.name}</div>
+                          {club.address && (
+                            <div className="text-sm text-muted-foreground">{club.address}</div>
+                          )}
                         </TableCell>
                         <TableCell>
                           {club.sport ? (
                             <Badge variant="secondary">{club.sport}</Badge>
                           ) : (
-                            <span className="text-neutral-400">Unknown</span>
+                            <span className="text-muted-foreground">Unknown</span>
                           )}
                         </TableCell>
                         <TableCell>{club.distanceKm} km</TableCell>
@@ -192,35 +214,22 @@ export function SearchResults({ results }: SearchResultsProps) {
                           <div className="flex justify-end gap-2">
                             {club.website && (
                               <Button variant="ghost" size="sm" asChild>
-                                <a
-                                  href={club.website}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                >
+                                <a href={club.website} target="_blank" rel="noopener noreferrer">
                                   Website
                                 </a>
                               </Button>
                             )}
                             <Button variant="outline" size="sm" asChild>
-                              <Link href={`/sponsors/${club.id}`}>
-                                View Sponsors
-                              </Link>
+                              <Link href={`/sponsors/${club.id}`}>View sponsors</Link>
                             </Button>
                           </div>
                         </TableCell>
                       </TableRow>
-                    ))
-                  )}
-                </TableBody>
-              </Table>
-            </div>
-          ) : (
-            <ClubMap
-              clubs={filteredClubs}
-              centerLat={results.address.latitude}
-              centerLng={results.address.longitude}
-              onClubSelect={handleClubSelect}
-            />
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </>
           )}
         </CardContent>
       </Card>

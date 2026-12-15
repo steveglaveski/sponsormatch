@@ -48,8 +48,9 @@ export function RecentSearches() {
           <CardTitle>Recent Searches</CardTitle>
           <CardDescription>Your latest sponsor searches</CardDescription>
         </CardHeader>
-        <CardContent>
-          <div className="text-center text-neutral-500 py-4">Loading...</div>
+        <CardContent className="space-y-3" aria-busy="true">
+          <div className="h-12 animate-pulse rounded-lg bg-muted" />
+          <div className="h-12 animate-pulse rounded-lg bg-muted" />
         </CardContent>
       </Card>
     );
@@ -63,12 +64,9 @@ export function RecentSearches() {
           <CardDescription>Your latest sponsor searches</CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="text-center py-6">
-            <p className="text-neutral-500 mb-2">No searches yet</p>
-            <Link
-              href="/search"
-              className="text-sm text-blue-600 hover:underline"
-            >
+          <div className="py-6 text-center">
+            <p className="text-muted-foreground">No searches yet</p>
+            <Link href="/search" className="mt-2 inline-block text-sm font-medium text-primary hover:underline">
               Start your first search
             </Link>
           </div>
@@ -96,15 +94,15 @@ export function RecentSearches() {
                   <Badge variant="secondary" className="text-xs">
                     {search.radiusKm} km
                   </Badge>
-                  <span className="text-xs text-neutral-500">
+                  <span className="text-xs text-muted-foreground">
                     {search.clubsFound} clubs
                   </span>
-                  <span className="text-xs text-neutral-500">
+                  <span className="text-xs text-muted-foreground">
                     {search.sponsorsFound} sponsors
                   </span>
                 </div>
               </div>
-              <div className="text-xs text-neutral-400 ml-4">
+              <div className="ml-4 text-xs text-muted-foreground">
                 {formatRelativeTime(new Date(search.createdAt))}
               </div>
             </div>

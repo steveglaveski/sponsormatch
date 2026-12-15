@@ -222,7 +222,7 @@ export function ClubMap({
       {/* Legend */}
       <div className="absolute top-4 right-4 bg-white rounded-lg shadow-md p-3 text-sm">
         <div className="flex items-center gap-2 mb-2">
-          <div className="w-3 h-3 rounded-full bg-blue-500 border-2 border-blue-700" />
+          <div className="h-3 w-3 rounded-full border-2 border-primary bg-primary/70" />
           <span>Your location</span>
         </div>
         <div className="flex items-center gap-2">

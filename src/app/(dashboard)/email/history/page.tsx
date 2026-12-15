@@ -165,7 +165,7 @@ export default function EmailHistoryPage() {
               </Button>
             </div>
           ) : (
-            <div className="rounded-md border">
+            <div className="overflow-x-auto rounded-xl border">
               <Table>
                 <TableHeader>
                   <TableRow>

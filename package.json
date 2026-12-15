@@ -12,6 +12,7 @@
     "postinstall": "prisma generate",
     "start": "next start",
     "lint": "eslint",
+    "test": "node --experimental-strip-types --test src/services/search-logic.test.ts",
     "test:refresh": "tsx --test tests/refresh/*.test.ts",
     "refresh:data": "tsx scripts/refresh-data.ts",
     "db:migrate": "prisma migrate deploy",
