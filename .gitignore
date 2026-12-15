@@ -42,3 +42,6 @@ yarn-error.log*
 next-env.d.ts
 
 /src/generated/prisma
+
+# Refresh reports and resume state. These contain a local copy of club data.
+/reports
