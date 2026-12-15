@@ -47,30 +47,37 @@ export default async function DashboardPage() {
       ? "Unlimited"
       : Math.max(0, limits.emailsPerMonth - user.emailsSent);
 
+  const firstName = user.name?.split(" ")[0];
+
   return (
     <div className="space-y-8">
-      <div>
-        <h1 className="text-3xl font-bold">
-          Welcome back{user.name ? `, ${user.name.split(" ")[0]}` : ""}!
-        </h1>
-        <p className="text-neutral-600 mt-1">
-          {user.clubName
-            ? `Managing sponsorships for ${user.clubName}`
-            : "Set up your club details to get started"}
-        </p>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="text-3xl font-semibold">
+            {firstName ? `Welcome back, ${firstName}` : "Welcome back"}
+          </h1>
+          <p className="mt-1.5 text-muted-foreground">
+            {user.clubName
+              ? `Managing sponsorships for ${user.clubName}`
+              : "Add your club details to personalise outreach."}
+          </p>
+        </div>
+        <Button asChild>
+          <Link href="/search">Find sponsors</Link>
+        </Button>
       </div>
 
       {!user.clubName && (
-        <Card className="border-amber-200 bg-amber-50">
+        <Card className="border-accent-foreground/15 bg-accent">
           <CardHeader>
             <CardTitle className="text-lg">Complete your profile</CardTitle>
             <CardDescription>
-              Add your club details to get personalised sponsor recommendations
+              Club name, sport, and location make the outreach emails specific.
             </CardDescription>
           </CardHeader>
           <CardContent>
             <Button asChild>
-              <Link href="/settings">Add Club Details</Link>
+              <Link href="/settings">Add club details</Link>
             </Button>
           </CardContent>
         </Card>
@@ -79,38 +86,40 @@ export default async function DashboardPage() {
       <div className="grid gap-4 md:grid-cols-3">
         <Card>
           <CardHeader className="pb-2">
-            <CardDescription>Emails Sent</CardDescription>
-            <CardTitle className="text-4xl">{user.emailsSent}</CardTitle>
+            <CardDescription>Emails sent</CardDescription>
+            <CardTitle className="font-display text-4xl font-semibold">{user.emailsSent}</CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-sm text-neutral-500">
-              {emailsRemaining} remaining this month
-            </p>
+            <p className="text-sm text-muted-foreground">{emailsRemaining} remaining this month</p>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="pb-2">
             <CardDescription>Searches</CardDescription>
-            <CardTitle className="text-4xl">{user._count.searches}</CardTitle>
+            <CardTitle className="font-display text-4xl font-semibold">{user._count.searches}</CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-sm text-neutral-500">Total sponsor searches</p>
+            <p className="text-sm text-muted-foreground">Total sponsor searches</p>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="pb-2">
             <CardDescription>Plan</CardDescription>
-            <CardTitle className="text-4xl capitalize">
+            <CardTitle className="font-display text-4xl font-semibold capitalize">
               {user.subscriptionTier.toLowerCase()}
             </CardTitle>
           </CardHeader>
           <CardContent>
-            {user.subscriptionTier === "FREE" && (
+            {user.subscriptionTier === "FREE" ? (
               <Button variant="outline" size="sm" asChild>
                 <Link href="/settings/billing">Upgrade</Link>
               </Button>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                {user._count.emailOutreach} outreach emails on file
+              </p>
             )}
           </CardContent>
         </Card>
@@ -119,28 +128,26 @@ export default async function DashboardPage() {
       <div className="grid gap-4 md:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle>Find Sponsors</CardTitle>
+            <CardTitle>Find sponsors</CardTitle>
             <CardDescription>
-              Discover companies sponsoring sports clubs in your area
+              Discover companies sponsoring sports clubs in your area.
             </CardDescription>
           </CardHeader>
           <CardContent>
             <Button asChild>
-              <Link href="/search">Start Search</Link>
+              <Link href="/search">Start a search</Link>
             </Button>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader>
-            <CardTitle>Email History</CardTitle>
-            <CardDescription>
-              View and track your outreach emails
-            </CardDescription>
+            <CardTitle>Email history</CardTitle>
+            <CardDescription>View and track your outreach emails.</CardDescription>
           </CardHeader>
           <CardContent>
             <Button variant="outline" asChild>
-              <Link href="/email/history">View History</Link>
+              <Link href="/email/history">View history</Link>
             </Button>
           </CardContent>
         </Card>

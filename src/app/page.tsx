@@ -1,4 +1,14 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
+import {
+  Check,
+  Clock,
+  LineChart,
+  MapPin,
+  ShieldCheck,
+  Sparkles,
+  Trophy,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -9,581 +19,343 @@ import {
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { VideoModal } from "@/components/video-modal";
+import { Logo } from "@/components/logo";
+import { MarketingHeader } from "@/components/marketing-header";
+
+const features = [
+  {
+    icon: MapPin,
+    title: "Location-based search",
+    body: "Find sponsors of clubs near you. Local businesses prefer supporting clubs in their area.",
+  },
+  {
+    icon: Sparkles,
+    title: "AI email generation",
+    body: "Our AI writes personalised emails that mention their existing community support.",
+  },
+  {
+    icon: ShieldCheck,
+    title: "Verified contacts",
+    body: "We verify email addresses so your outreach reaches the right person.",
+  },
+  {
+    icon: Trophy,
+    title: "Multi-sport support",
+    body: "AFL, soccer, baseball, basketball, lacrosse, ice hockey, and 30+ other sports.",
+  },
+  {
+    icon: LineChart,
+    title: "Track results",
+    body: "See which emails were opened and keep an eye on your sponsorship pipeline.",
+  },
+  {
+    icon: Clock,
+    title: "Historical data",
+    body: "See sponsors from the current season and the past two years for better targeting.",
+  },
+];
+
+const plans = [
+  {
+    name: "Free",
+    description: "Perfect to get started",
+    price: "$0",
+    features: ["5 emails per month", "10 searches per month", "5 contact reveals", "AI email generation"],
+    cta: "Get started",
+    variant: "outline" as const,
+    highlighted: false,
+  },
+  {
+    name: "Starter",
+    description: "For active clubs",
+    price: "$29",
+    features: ["50 emails per month", "50 searches per month", "100 contact reveals", "Email tracking"],
+    cta: "Start trial",
+    variant: "default" as const,
+    highlighted: false,
+  },
+  {
+    name: "Pro",
+    description: "Best for serious clubs",
+    price: "$79",
+    features: ["200 emails per month", "Unlimited searches", "Unlimited contact reveals", "Priority support"],
+    cta: "Start trial",
+    variant: "default" as const,
+    highlighted: true,
+  },
+  {
+    name: "Unlimited",
+    description: "For associations",
+    price: "$149",
+    features: ["Unlimited emails", "Unlimited contact reveals", "API access", "Dedicated support"],
+    cta: "Contact sales",
+    variant: "outline" as const,
+    highlighted: false,
+  },
+];
+
+function CheckItem({ children }: { children: ReactNode }) {
+  return (
+    <li className="flex items-start gap-2 text-sm">
+      <Check className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+      <span>{children}</span>
+    </li>
+  );
+}
 
 export default function HomePage() {
   return (
-    <div className="min-h-screen bg-white">
-      {/* Navigation */}
-      <nav className="border-b">
-        <div className="container mx-auto flex h-16 items-center justify-between px-4">
-          <Link href="/" className="text-xl font-bold text-blue-600">
-            SponsorMatch
-          </Link>
-          <div className="flex items-center gap-4">
-            <Link
-              href="/login"
-              className="text-sm font-medium text-neutral-600 hover:text-neutral-900"
-            >
-              Sign in
-            </Link>
-            <Button asChild>
-              <Link href="/signup">Get Started Free</Link>
-            </Button>
+    <div className="min-h-screen bg-background text-foreground">
+      <MarketingHeader />
+
+      <section className="bg-pitch">
+        <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 py-16 sm:px-6 md:py-24 lg:grid-cols-[1.1fr_0.9fr]">
+          <div>
+            <Badge variant="secondary" className="mb-5">
+              For sports clubs in Australia and the US
+            </Badge>
+            <h1 className="max-w-xl text-4xl leading-[1.08] font-semibold md:text-6xl">
+              Find sponsors for your local sports club
+            </h1>
+            <p className="mt-5 max-w-xl text-lg leading-relaxed text-muted-foreground">
+              Discover companies already sponsoring sports clubs in your area. Get their contact
+              details and send personalised outreach emails in minutes.
+            </p>
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+              <Button size="lg" asChild>
+                <Link href="/signup">Start free trial</Link>
+              </Button>
+              <Button size="lg" variant="outline" asChild>
+                <Link href="#how-it-works">See how it works</Link>
+              </Button>
+            </div>
+            <p className="mt-4 text-sm text-muted-foreground">
+              5 free emails included. No credit card required.
+            </p>
+          </div>
+
+          <div className="rounded-2xl border bg-card p-4 shadow-xl shadow-primary/5 sm:p-6">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                  Example search
+                </p>
+                <p className="mt-1 font-medium">Clubs near Richmond, VIC</p>
+              </div>
+              <Badge variant="outline">10 km</Badge>
+            </div>
+            <ul className="mt-5 space-y-3">
+              {[
+                ["Richmond Football Club", "Football", "1.2 km"],
+                ["Melbourne Cricket Club", "Cricket", "2.8 km"],
+                ["Hawthorn Netball Club", "Netball", "4.1 km"],
+              ].map(([name, sport, distance]) => (
+                <li key={name} className="flex items-center justify-between gap-3 rounded-xl bg-muted/70 px-3 py-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium">{name}</p>
+                    <p className="text-xs text-muted-foreground">{sport}</p>
+                  </div>
+                  <span className="shrink-0 text-sm text-muted-foreground">{distance}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-4 text-xs text-muted-foreground">
+              Illustrative only. Live search uses Google Places around the address you enter.
+            </p>
           </div>
         </div>
-      </nav>
-
-      {/* Hero Section */}
-      <section className="py-20 md:py-32">
-        <div className="container mx-auto px-4 text-center">
-          <Badge className="mb-4" variant="secondary">
-            For Sports Clubs in AU &amp; US
-          </Badge>
-          <h1 className="mx-auto max-w-4xl text-4xl font-bold tracking-tight md:text-6xl">
-            Find sponsors for your
-            <span className="text-blue-600"> local sports club</span>
-          </h1>
-          <p className="mx-auto mt-6 max-w-2xl text-lg text-neutral-600 md:text-xl">
-            Discover companies already sponsoring sports clubs in your area.
-            Get their contact details and send personalised outreach emails in minutes.
-          </p>
-          <div className="mt-10 flex flex-col items-center gap-4 sm:flex-row sm:justify-center">
-            <Button size="lg" asChild>
-              <Link href="/signup">Start Free Trial</Link>
-            </Button>
-            <Button size="lg" variant="outline" asChild>
-              <Link href="#how-it-works">See How It Works</Link>
-            </Button>
-          </div>
-          <p className="mt-4 text-sm text-neutral-500">
-            5 free emails included. No credit card required.
-          </p>
-
-          {/* Explainer Video */}
+        <div className="mx-auto max-w-3xl px-4 pb-8 sm:px-6">
           <VideoModal videoId="Q7NC_Ec5hUA" />
         </div>
       </section>
 
-      {/* Social Proof */}
-      <section className="border-y bg-neutral-50 py-12">
-        <div className="container mx-auto px-4">
-          <div className="flex flex-wrap items-center justify-center gap-8 text-center md:gap-16">
-            <div>
-              <div className="text-3xl font-bold text-blue-600">15,000+</div>
-              <div className="text-sm text-neutral-600">Clubs to Search</div>
+      <section className="border-y bg-card">
+        <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:grid-cols-3 sm:px-6">
+          {[
+            ["15,000+", "Clubs to search"],
+            ["50,000+", "Sponsors in the database"],
+            ["$1B+", "Sponsorship budget"],
+          ].map(([value, label]) => (
+            <div key={label} className="text-center sm:text-left">
+              <div className="font-display text-3xl font-semibold text-primary">{value}</div>
+              <div className="mt-1 text-sm text-muted-foreground">{label}</div>
             </div>
-            <div>
-              <div className="text-3xl font-bold text-blue-600">50,000+</div>
-              <div className="text-sm text-neutral-600">Sponsors in Database</div>
-            </div>
-            <div>
-              <div className="text-3xl font-bold text-blue-600">$1B+</div>
-              <div className="text-sm text-neutral-600">Sponsorship Budget</div>
-            </div>
+          ))}
+        </div>
+      </section>
+
+      <section id="how-it-works" className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
+        <div className="max-w-2xl">
+          <h2 className="text-3xl font-semibold md:text-4xl">How SponsorMatch works</h2>
+          <p className="mt-3 text-lg text-muted-foreground">Three steps to find your next sponsor.</p>
+        </div>
+        <ol className="mt-12 grid gap-6 md:grid-cols-3">
+          {[
+            ["01", "Enter your location", "Tell us where your club is based. We'll search sporting clubs within your chosen radius."],
+            ["02", "Discover sponsors", "We list sponsors of nearby clubs, with the contact details we can find on their public pages."],
+            ["03", "Send outreach", "Use the AI email composer to send a personalised sponsorship inquiry."],
+          ].map(([step, title, body]) => (
+            <li key={step} className="rounded-2xl border bg-card p-6">
+              <span className="font-display text-sm font-semibold text-primary">{step}</span>
+              <h3 className="mt-3 text-xl font-semibold">{title}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{body}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section className="border-y bg-muted/40">
+        <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
+          <div className="max-w-2xl">
+            <h2 className="text-3xl font-semibold md:text-4xl">Everything you need</h2>
+            <p className="mt-3 text-lg text-muted-foreground">
+              Tools designed for grassroots sports clubs.
+            </p>
+          </div>
+          <div className="mt-12 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {features.map((feature) => {
+              const Icon = feature.icon;
+              return (
+              <Card key={feature.title} className="shadow-none">
+                <CardHeader>
+                  <Icon className="size-5 text-primary" aria-hidden />
+                  <CardTitle className="text-lg">{feature.title}</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-sm leading-relaxed text-muted-foreground">{feature.body}</p>
+                </CardContent>
+              </Card>
+              );
+            })}
           </div>
         </div>
       </section>
 
-      {/* How It Works */}
-      <section id="how-it-works" className="py-20">
-        <div className="container mx-auto px-4">
-          <div className="text-center">
-            <h2 className="text-3xl font-bold md:text-4xl">
-              How SponsorMatch Works
-            </h2>
-            <p className="mt-4 text-lg text-neutral-600">
-              Three simple steps to find your next sponsor
-            </p>
-          </div>
+      <section id="pricing" className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
+        <div className="max-w-2xl">
+          <h2 className="text-3xl font-semibold md:text-4xl">Simple, transparent pricing</h2>
+          <p className="mt-3 text-lg text-muted-foreground">Start free, upgrade when you need more.</p>
+        </div>
+        <div className="mt-12 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+          {plans.map((plan) => (
+            <Card
+              key={plan.name}
+              className={plan.highlighted ? "border-primary shadow-lg shadow-primary/10 ring-2 ring-primary" : "shadow-none"}
+            >
+              <CardHeader>
+                <div className="flex items-center justify-between gap-2">
+                  <CardTitle>{plan.name}</CardTitle>
+                  {plan.highlighted && <Badge>Popular</Badge>}
+                </div>
+                <CardDescription>{plan.description}</CardDescription>
+                <div className="pt-2">
+                  <span className="font-display text-4xl font-semibold">{plan.price}</span>
+                  <span className="text-muted-foreground">/month</span>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <ul className="space-y-3">
+                  {plan.features.map((feature) => (
+                    <CheckItem key={feature}>{feature}</CheckItem>
+                  ))}
+                </ul>
+                <Button className="mt-6 w-full" variant={plan.variant} asChild>
+                  <Link href="/signup">{plan.cta}</Link>
+                </Button>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+        <p className="mt-8 text-sm text-muted-foreground">
+          All prices in AUD. Cancel anytime. 14-day money-back guarantee.
+        </p>
+      </section>
 
-          <div className="mt-16 grid gap-8 md:grid-cols-3">
-            <div className="text-center">
-              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-blue-100 text-2xl font-bold text-blue-600">
-                1
-              </div>
-              <h3 className="mt-6 text-xl font-semibold">Enter Your Location</h3>
-              <p className="mt-2 text-neutral-600">
-                Tell us where your club is based. We&apos;ll search for all
-                sporting clubs within 10km of you.
-              </p>
-            </div>
-
-            <div className="text-center">
-              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-blue-100 text-2xl font-bold text-blue-600">
-                2
-              </div>
-              <h3 className="mt-6 text-xl font-semibold">Discover Sponsors</h3>
-              <p className="mt-2 text-neutral-600">
-                We automatically find and list all the sponsors of nearby clubs,
-                complete with contact details.
-              </p>
-            </div>
-
-            <div className="text-center">
-              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-blue-100 text-2xl font-bold text-blue-600">
-                3
-              </div>
-              <h3 className="mt-6 text-xl font-semibold">Send Outreach</h3>
-              <p className="mt-2 text-neutral-600">
-                Use our AI-powered email composer to send personalised
-                sponsorship inquiries in one click.
-              </p>
-            </div>
+      <section id="faq" className="border-t bg-muted/40">
+        <div className="mx-auto max-w-3xl px-4 py-20 sm:px-6">
+          <h2 className="text-3xl font-semibold md:text-4xl">Frequently asked questions</h2>
+          <div className="mt-10 space-y-4">
+            {[
+              [
+                "How do you find sponsors?",
+                "We search for sports clubs near your location using Google Places, then scan their websites for sponsor pages. We extract company names and sponsorship tiers from their public sponsor listings.",
+              ],
+              [
+                "Which countries are supported?",
+                "SponsorMatch supports sports clubs in Australia and the United States. Enter an address in either country and we'll find nearby clubs and their sponsors. Address suggestions are limited to Australia.",
+              ],
+              [
+                "How does the AI email generation work?",
+                "Our AI considers your club's details, the sponsor's industry, and which other clubs they already support. It drafts a personalised email that references their existing community involvement.",
+              ],
+              [
+                "Can I use my own email address?",
+                "Yes. Emails are sent with your email address as the reply-to, so sponsors can respond directly to you. Replies come straight to your inbox.",
+              ],
+              [
+                "What sports are supported?",
+                "We support 30+ sports including AFL, soccer, rugby, cricket, baseball, basketball, American football, lacrosse, ice hockey, tennis, and more. If a club has a website, we can look for their sponsors.",
+              ],
+            ].map(([question, answer]) => (
+              <Card key={question} className="shadow-none">
+                <CardHeader>
+                  <CardTitle className="text-lg">{question}</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-sm leading-relaxed text-muted-foreground">{answer}</p>
+                </CardContent>
+              </Card>
+            ))}
           </div>
         </div>
       </section>
 
-      {/* Features */}
-      <section className="bg-neutral-50 py-20">
-        <div className="container mx-auto px-4">
-          <div className="text-center">
-            <h2 className="text-3xl font-bold md:text-4xl">
-              Everything You Need
-            </h2>
-            <p className="mt-4 text-lg text-neutral-600">
-              Powerful tools designed for grassroots sports clubs
-            </p>
-          </div>
-
-          <div className="mt-16 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <svg className="h-5 w-5 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-                  </svg>
-                  Location-Based Search
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-neutral-600">
-                  Find sponsors of clubs near you. Local businesses prefer supporting clubs in their area.
-                </p>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <svg className="h-5 w-5 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
-                  </svg>
-                  AI Email Generation
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-neutral-600">
-                  Our AI writes personalised emails mentioning their existing community support.
-                </p>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <svg className="h-5 w-5 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-                  </svg>
-                  Verified Contacts
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-neutral-600">
-                  We verify email addresses so your outreach reaches the right person.
-                </p>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <svg className="h-5 w-5 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-                  </svg>
-                  Multi-Sport Support
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-neutral-600">
-                  AFL, soccer, baseball, basketball, lacrosse, ice hockey, and 30+ other sports supported.
-                </p>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <svg className="h-5 w-5 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-                  </svg>
-                  Track Results
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-neutral-600">
-                  See which emails were opened and track your sponsorship pipeline.
-                </p>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <svg className="h-5 w-5 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                  </svg>
-                  Historical Data
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-neutral-600">
-                  See sponsors from the current season and past 2 years for better targeting.
-                </p>
-              </CardContent>
-            </Card>
-          </div>
-        </div>
-      </section>
-
-      {/* Pricing */}
-      <section id="pricing" className="py-20">
-        <div className="container mx-auto px-4">
-          <div className="text-center">
-            <h2 className="text-3xl font-bold md:text-4xl">
-              Simple, Transparent Pricing
-            </h2>
-            <p className="mt-4 text-lg text-neutral-600">
-              Start free, upgrade when you need more
-            </p>
-          </div>
-
-          <div className="mt-16 grid gap-8 md:grid-cols-2 lg:grid-cols-4">
-            {/* Free */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Free</CardTitle>
-                <CardDescription>Perfect to get started</CardDescription>
-                <div className="mt-4">
-                  <span className="text-4xl font-bold">$0</span>
-                  <span className="text-neutral-500">/month</span>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <ul className="space-y-3 text-sm">
-                  <li className="flex items-center gap-2">
-                    <svg className="h-4 w-4 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                    </svg>
-                    5 emails per month
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <svg className="h-4 w-4 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                    </svg>
-                    10 searches per month
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <svg className="h-4 w-4 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                    </svg>
-                    5 contact reveals
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <svg className="h-4 w-4 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                    </svg>
-                    AI email generation
-                  </li>
-                </ul>
-                <Button className="mt-6 w-full" variant="outline" asChild>
-                  <Link href="/signup">Get Started</Link>
-                </Button>
-              </CardContent>
-            </Card>
-
-            {/* Starter */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Starter</CardTitle>
-                <CardDescription>For active clubs</CardDescription>
-                <div className="mt-4">
-                  <span className="text-4xl font-bold">$29</span>
-                  <span className="text-neutral-500">/month</span>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <ul className="space-y-3 text-sm">
-                  <li className="flex items-center gap-2">
-                    <svg className="h-4 w-4 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                    </svg>
-                    50 emails per month
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <svg className="h-4 w-4 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                    </svg>
-                    50 searches per month
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <svg className="h-4 w-4 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                    </svg>
-                    100 contact reveals
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <svg className="h-4 w-4 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                    </svg>
-                    Email tracking
-                  </li>
-                </ul>
-                <Button className="mt-6 w-full" asChild>
-                  <Link href="/signup">Start Trial</Link>
-                </Button>
-              </CardContent>
-            </Card>
-
-            {/* Pro */}
-            <Card className="border-blue-600 ring-2 ring-blue-600">
-              <CardHeader>
-                <div className="flex items-center justify-between">
-                  <CardTitle>Pro</CardTitle>
-                  <Badge>Popular</Badge>
-                </div>
-                <CardDescription>Best for serious clubs</CardDescription>
-                <div className="mt-4">
-                  <span className="text-4xl font-bold">$79</span>
-                  <span className="text-neutral-500">/month</span>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <ul className="space-y-3 text-sm">
-                  <li className="flex items-center gap-2">
-                    <svg className="h-4 w-4 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                    </svg>
-                    200 emails per month
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <svg className="h-4 w-4 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                    </svg>
-                    Unlimited searches
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <svg className="h-4 w-4 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                    </svg>
-                    Unlimited contact reveals
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <svg className="h-4 w-4 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                    </svg>
-                    Priority support
-                  </li>
-                </ul>
-                <Button className="mt-6 w-full" asChild>
-                  <Link href="/signup">Start Trial</Link>
-                </Button>
-              </CardContent>
-            </Card>
-
-            {/* Unlimited */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Unlimited</CardTitle>
-                <CardDescription>For associations</CardDescription>
-                <div className="mt-4">
-                  <span className="text-4xl font-bold">$149</span>
-                  <span className="text-neutral-500">/month</span>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <ul className="space-y-3 text-sm">
-                  <li className="flex items-center gap-2">
-                    <svg className="h-4 w-4 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                    </svg>
-                    Unlimited emails
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <svg className="h-4 w-4 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                    </svg>
-                    Unlimited contact reveals
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <svg className="h-4 w-4 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                    </svg>
-                    API access
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <svg className="h-4 w-4 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                    </svg>
-                    Dedicated support
-                  </li>
-                </ul>
-                <Button className="mt-6 w-full" variant="outline" asChild>
-                  <Link href="/signup">Contact Sales</Link>
-                </Button>
-              </CardContent>
-            </Card>
-          </div>
-
-          <p className="mt-8 text-center text-neutral-500">
-            All prices in AUD. Cancel anytime. 14-day money-back guarantee.
+      <section className="bg-primary text-primary-foreground">
+        <div className="mx-auto max-w-3xl px-4 py-20 text-center sm:px-6">
+          <h2 className="text-3xl font-semibold md:text-4xl">Ready to find your next sponsor?</h2>
+          <p className="mt-4 text-lg text-primary-foreground/80">
+            Join sports clubs using SponsorMatch to research local sponsors.
           </p>
-        </div>
-      </section>
-
-      {/* FAQ */}
-      <section className="bg-neutral-50 py-20">
-        <div className="container mx-auto px-4">
-          <div className="text-center">
-            <h2 className="text-3xl font-bold md:text-4xl">
-              Frequently Asked Questions
-            </h2>
-          </div>
-
-          <div className="mx-auto mt-16 max-w-3xl space-y-6">
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">
-                  How do you find sponsors?
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-neutral-600">
-                  We search for sports clubs near your location using Google Places,
-                  then scan their websites for sponsor pages. We extract company names,
-                  logos, and sponsorship tiers from their public sponsor listings.
-                </p>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">
-                  Which countries are supported?
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-neutral-600">
-                  SponsorMatch supports sports clubs in Australia and the United States.
-                  Enter any address in either country and we&apos;ll find nearby clubs
-                  and their sponsors.
-                </p>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">
-                  How does the AI email generation work?
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-neutral-600">
-                  Our AI considers your club&apos;s details, the sponsor&apos;s industry,
-                  and which other clubs they already support. It generates a personalised
-                  email that references their existing community involvement, making your
-                  outreach more relevant and likely to succeed.
-                </p>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">
-                  Can I use my own email address?
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-neutral-600">
-                  Yes! Emails are sent with your email address as the reply-to,
-                  so sponsors can respond directly to you. We handle the sending
-                  to ensure deliverability, but all replies come straight to your inbox.
-                </p>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">
-                  What sports are supported?
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-neutral-600">
-                  We support 30+ sports including AFL, soccer, rugby, cricket, baseball,
-                  basketball, American football, lacrosse, ice hockey, tennis, and more.
-                  If there&apos;s a club with a website, we can find their sponsors.
-                </p>
-              </CardContent>
-            </Card>
-          </div>
-        </div>
-      </section>
-
-      {/* CTA */}
-      <section className="py-20">
-        <div className="container mx-auto px-4 text-center">
-          <h2 className="text-3xl font-bold md:text-4xl">
-            Ready to find your next sponsor?
-          </h2>
-          <p className="mt-4 text-lg text-neutral-600">
-            Join hundreds of sports clubs using SponsorMatch
-          </p>
-          <Button size="lg" className="mt-8" asChild>
-            <Link href="/signup">Get Started Free</Link>
+          <Button size="lg" variant="secondary" className="mt-8" asChild>
+            <Link href="/signup">Get started free</Link>
           </Button>
-          <p className="mt-4 text-sm text-neutral-500">
+          <p className="mt-4 text-sm text-primary-foreground/70">
             No credit card required. 5 free emails included.
           </p>
         </div>
       </section>
 
-      {/* Footer */}
-      <footer className="border-t bg-neutral-50 py-12">
-        <div className="container mx-auto px-4">
-          <div className="grid gap-8 md:grid-cols-4">
-            <div>
-              <div className="text-xl font-bold text-blue-600">SponsorMatch</div>
-              <p className="mt-2 text-sm text-neutral-600">
-                Helping sports clubs find local sponsors.
-              </p>
-            </div>
-            <div>
-              <h4 className="font-semibold">Product</h4>
-              <ul className="mt-4 space-y-2 text-sm text-neutral-600">
-                <li><Link href="#how-it-works" className="hover:text-neutral-900">How It Works</Link></li>
-                <li><Link href="#pricing" className="hover:text-neutral-900">Pricing</Link></li>
-                <li><Link href="/login" className="hover:text-neutral-900">Sign In</Link></li>
-              </ul>
-            </div>
-            <div>
-              <h4 className="font-semibold">Support</h4>
-              <ul className="mt-4 space-y-2 text-sm text-neutral-600">
-                <li><Link href="/contact" className="hover:text-neutral-900">Contact Us</Link></li>
-                <li><Link href="#faq" className="hover:text-neutral-900">FAQ</Link></li>
-              </ul>
-            </div>
-            <div>
-              <h4 className="font-semibold">Legal</h4>
-              <ul className="mt-4 space-y-2 text-sm text-neutral-600">
-                <li><Link href="/privacy" className="hover:text-neutral-900">Privacy Policy</Link></li>
-                <li><Link href="/terms" className="hover:text-neutral-900">Terms of Service</Link></li>
-              </ul>
-            </div>
+      <footer className="border-t bg-card">
+        <div className="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:px-6 md:grid-cols-4">
+          <div>
+            <Logo />
+            <p className="mt-3 text-sm text-muted-foreground">Helping sports clubs find local sponsors.</p>
           </div>
-          <div className="mt-12 border-t pt-8 text-center text-sm text-neutral-500">
-            &copy; {new Date().getFullYear()} SponsorMatch. All rights reserved.
+          <div>
+            <h2 className="text-sm font-semibold">Product</h2>
+            <ul className="mt-4 space-y-2 text-sm text-muted-foreground">
+              <li><Link href="/#how-it-works" className="hover:text-foreground">How it works</Link></li>
+              <li><Link href="/#pricing" className="hover:text-foreground">Pricing</Link></li>
+              <li><Link href="/login" className="hover:text-foreground">Sign in</Link></li>
+            </ul>
           </div>
+          <div>
+            <h2 className="text-sm font-semibold">Support</h2>
+            <ul className="mt-4 space-y-2 text-sm text-muted-foreground">
+              <li><Link href="/contact" className="hover:text-foreground">Contact us</Link></li>
+              <li><Link href="/#faq" className="hover:text-foreground">FAQ</Link></li>
+            </ul>
+          </div>
+          <div>
+            <h2 className="text-sm font-semibold">Legal</h2>
+            <ul className="mt-4 space-y-2 text-sm text-muted-foreground">
+              <li><Link href="/privacy" className="hover:text-foreground">Privacy policy</Link></li>
+              <li><Link href="/terms" className="hover:text-foreground">Terms of service</Link></li>
+            </ul>
+          </div>
+        </div>
+        <div className="border-t py-6 text-center text-sm text-muted-foreground">
+          &copy; {new Date().getFullYear()} SponsorMatch. All rights reserved.
         </div>
       </footer>
     </div>

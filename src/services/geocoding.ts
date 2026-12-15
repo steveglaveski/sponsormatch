@@ -1,4 +1,15 @@
-import { SUPPORTED_COUNTRIES } from "@/lib/constants";
+import { SUPPORTED_COUNTRIES, type SupportedCountry } from "@/lib/constants";
+import { fetchPlaceLocation } from "./places-autocomplete";
+import {
+  buildGeocodeUrl,
+  calculateDistance,
+  countryFromCoordinates,
+  fetchWithTimeout,
+  googleMapsApiKey,
+  readJson,
+} from "./search-logic";
+
+export { calculateDistance };
 
 export interface GeocodingResult {
   formattedAddress: string;
@@ -30,112 +41,212 @@ interface GoogleGeocodingResponse {
 }
 
 export class GeocodingError extends Error {
-  constructor(message: string, public code: string) {
+  code: string;
+
+  constructor(message: string, code: string) {
     super(message);
     this.name = "GeocodingError";
+    this.code = code;
   }
 }
 
-/**
- * Geocode an address using Google Maps Geocoding API
- * Supports Australian and US addresses
- */
-export async function geocodeAddress(
-  address: string
-): Promise<GeocodingResult> {
-  const apiKey = process.env.GOOGLE_MAPS_API_KEY;
+export interface SearchLocationInput {
+  address: string;
+  latitude?: number;
+  longitude?: number;
+  placeId?: string;
+}
 
+function requireApiKey(): string {
+  const apiKey = googleMapsApiKey();
   if (!apiKey) {
     throw new GeocodingError(
-      "Google Maps API key not configured",
+      "Address lookup is not configured yet.",
       "MISSING_API_KEY"
     );
   }
+  return apiKey;
+}
 
-  const url = new URL("https://maps.googleapis.com/maps/api/geocode/json");
-  url.searchParams.set("address", address);
-  url.searchParams.set("key", apiKey);
+function isSupportedCountry(country: string): country is SupportedCountry {
+  return SUPPORTED_COUNTRIES.includes(country as SupportedCountry);
+}
 
-  const response = await fetch(url.toString());
-  const data: GoogleGeocodingResponse = await response.json();
+function unsupportedCountry(): never {
+  throw new GeocodingError(
+    "We currently support Australia and the United States. Please enter an address in one of these countries.",
+    "UNSUPPORTED_COUNTRY"
+  );
+}
 
-  if (data.status === "ZERO_RESULTS") {
-    throw new GeocodingError(
-      "Address not found. Please enter a valid address.",
-      "NOT_FOUND"
-    );
-  }
+function component(
+  components: GoogleGeocodingResponse["results"][number]["address_components"],
+  type: string,
+  form: "long_name" | "short_name" = "long_name"
+): string {
+  return components.find((entry) => entry.types.includes(type))?.[form] || "";
+}
 
-  if (data.status !== "OK") {
-    throw new GeocodingError(
-      data.error_message || "Failed to geocode address",
-      data.status
-    );
-  }
+function toGeocodingResult(
+  result: GoogleGeocodingResponse["results"][number],
+  coordinates?: { latitude: number; longitude: number }
+): GeocodingResult {
+  const components = result.address_components || [];
+  const country = component(components, "country", "short_name");
+  if (!isSupportedCountry(country)) unsupportedCountry();
 
-  const result = data.results[0];
-  if (!result) {
-    throw new GeocodingError("No results found", "NO_RESULTS");
-  }
-
-  // Extract address components
-  const components = result.address_components;
   const suburb =
-    components.find((c) => c.types.includes("locality"))?.long_name || "";
-  const state =
-    components.find((c) => c.types.includes("administrative_area_level_1"))
-      ?.short_name || "";
-  const postcode =
-    components.find((c) => c.types.includes("postal_code"))?.long_name || "";
-  const country =
-    components.find((c) => c.types.includes("country"))?.short_name || "";
-
-  // Validate it's in a supported country
-  if (!SUPPORTED_COUNTRIES.includes(country as (typeof SUPPORTED_COUNTRIES)[number])) {
-    throw new GeocodingError(
-      "We currently support Australia and the United States. Please enter an address in one of these countries.",
-      "UNSUPPORTED_COUNTRY"
-    );
-  }
+    component(components, "locality") ||
+    component(components, "postal_town") ||
+    component(components, "sublocality") ||
+    component(components, "sublocality_level_1");
 
   return {
     formattedAddress: result.formatted_address,
-    latitude: result.geometry.location.lat,
-    longitude: result.geometry.location.lng,
+    latitude: coordinates?.latitude ?? result.geometry.location.lat,
+    longitude: coordinates?.longitude ?? result.geometry.location.lng,
     suburb,
-    state,
-    postcode,
+    state: component(components, "administrative_area_level_1", "short_name"),
+    postcode: component(components, "postal_code"),
     country,
   };
 }
 
-/**
- * Calculate distance between two points using Haversine formula
- * Returns distance in kilometers
- */
-export function calculateDistance(
-  lat1: number,
-  lng1: number,
-  lat2: number,
-  lng2: number
-): number {
-  const R = 6371; // Earth's radius in kilometers
+async function requestGeocode(
+  apiKey: string,
+  options: {
+    address?: string;
+    latitude?: number;
+    longitude?: number;
+    restrictToAustralia?: boolean;
+  }
+): Promise<GeocodingResult | null> {
+  const response = await fetchWithTimeout(buildGeocodeUrl(apiKey, options).toString());
+  const data = (await readJson(response)) as GoogleGeocodingResponse;
 
-  const dLat = toRadians(lat2 - lat1);
-  const dLng = toRadians(lng2 - lng1);
+  if (data.status === "ZERO_RESULTS") return null;
+  if (data.status === "REQUEST_DENIED") {
+    throw new GeocodingError(
+      "Address lookup was rejected. Enable the Geocoding API for this Google Maps key.",
+      "GEOCODING_DENIED"
+    );
+  }
+  if (data.status !== "OK") {
+    throw new GeocodingError(
+      data.error_message || "Failed to look up that address",
+      data.status || "GEOCODING_FAILED"
+    );
+  }
 
-  const a =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos(toRadians(lat1)) *
-      Math.cos(toRadians(lat2)) *
-      Math.sin(dLng / 2) *
-      Math.sin(dLng / 2);
-
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-
-  return R * c;
+  const result = data.results?.[0];
+  if (!result) return null;
+  return toGeocodingResult(
+    result,
+    options.latitude != null && options.longitude != null
+      ? { latitude: options.latitude, longitude: options.longitude }
+      : undefined
+  );
 }
 
-function toRadians(degrees: number): number {
-  return degrees * (Math.PI / 180);
+/**
+ * Geocode a typed address. Australian matches are preferred because the
+ * app is hosted in the US, where an unbiased lookup returns the American
+ * place of the same name.
+ */
+export async function geocodeAddress(address: string): Promise<GeocodingResult> {
+  const apiKey = requireApiKey();
+  const australian = await requestGeocode(apiKey, {
+    address,
+    restrictToAustralia: true,
+  });
+  if (australian) return australian;
+
+  try {
+    const fallback = await requestGeocode(apiKey, { address });
+    if (fallback) return fallback;
+  } catch (error) {
+    if (error instanceof GeocodingError && error.code === "UNSUPPORTED_COUNTRY") {
+      throw new GeocodingError(
+        "Address not found in Australia or the United States. Please enter a valid address.",
+        "NOT_FOUND"
+      );
+    }
+    throw error;
+  }
+
+  throw new GeocodingError(
+    "Address not found. Please enter a valid Australian or US address.",
+    "NOT_FOUND"
+  );
+}
+
+async function reverseGeocode(
+  latitude: number,
+  longitude: number,
+  apiKey: string
+): Promise<GeocodingResult> {
+  const result = await requestGeocode(apiKey, { latitude, longitude });
+  if (!result) {
+    throw new GeocodingError("Address not found for that location.", "NOT_FOUND");
+  }
+  return { ...result, latitude, longitude };
+}
+
+/**
+ * Prefer coordinates from Places autocomplete. Fall back to AU-first
+ * geocoding when the user types an address without choosing a suggestion.
+ */
+export async function resolveSearchLocation(
+  input: SearchLocationInput
+): Promise<GeocodingResult> {
+  let latitude = input.latitude;
+  let longitude = input.longitude;
+  let fromPlace: Awaited<ReturnType<typeof fetchPlaceLocation>> = null;
+
+  if (input.placeId && (latitude == null || longitude == null)) {
+    fromPlace = await fetchPlaceLocation(input.placeId);
+    if (fromPlace) {
+      latitude = fromPlace.latitude;
+      longitude = fromPlace.longitude;
+    }
+  }
+
+  if (latitude != null && longitude != null) {
+    if (fromPlace?.country && isSupportedCountry(fromPlace.country)) {
+      return {
+        formattedAddress: fromPlace.formattedAddress || input.address,
+        latitude,
+        longitude,
+        suburb: fromPlace.suburb,
+        state: fromPlace.state,
+        postcode: fromPlace.postcode,
+        country: fromPlace.country,
+      };
+    }
+
+    const apiKey = requireApiKey();
+    try {
+      return await reverseGeocode(latitude, longitude, apiKey);
+    } catch (error) {
+      if (error instanceof GeocodingError && error.code === "UNSUPPORTED_COUNTRY") {
+        throw error;
+      }
+      if (error instanceof GeocodingError && error.code === "MISSING_API_KEY") throw error;
+      if (error instanceof GeocodingError && error.code === "GEOCODING_DENIED") throw error;
+
+      const guessed = countryFromCoordinates(latitude, longitude);
+      if (!guessed) unsupportedCountry();
+      return {
+        formattedAddress: fromPlace?.formattedAddress || input.address,
+        latitude,
+        longitude,
+        suburb: fromPlace?.suburb || "",
+        state: fromPlace?.state || "",
+        postcode: fromPlace?.postcode || "",
+        country: guessed,
+      };
+    }
+  }
+
+  return geocodeAddress(input.address);
 }

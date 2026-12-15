@@ -185,7 +185,7 @@ export default function ClubSponsorsPage() {
       <div className="flex items-center justify-center py-12">
         <div className="text-center">
           <svg
-            className="mx-auto h-8 w-8 animate-spin text-blue-600"
+            className="mx-auto h-8 w-8 animate-spin text-primary"
             xmlns="http://www.w3.org/2000/svg"
             fill="none"
             viewBox="0 0 24 24"
@@ -260,7 +260,7 @@ export default function ClubSponsorsPage() {
                 on your free plan. Upgrade to unlock unlimited club access and discover more sponsors.
               </p>
               <div className="mt-6 flex flex-col sm:flex-row gap-3 justify-center">
-                <Button asChild size="lg" className="bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800">
+                <Button asChild size="lg">
                   <Link href="/settings/billing">
                     View Pricing Plans
                   </Link>
@@ -285,22 +285,22 @@ export default function ClubSponsorsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <Button variant="ghost" className="mb-2" onClick={() => router.back()}>
-            &larr; Back to Search
+          <Button variant="ghost" className="mb-2 -ml-3" onClick={() => router.back()}>
+            &larr; Back to search
           </Button>
-          <h1 className="text-3xl font-bold">{data.club.name}</h1>
-          <div className="flex items-center gap-2 mt-1">
+          <h1 className="text-3xl font-semibold">{data.club.name}</h1>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
             {data.club.sport && (
               <Badge variant="secondary">{data.club.sport}</Badge>
             )}
             {data.club.address && (
-              <span className="text-neutral-500">{data.club.address}</span>
+              <span className="text-muted-foreground">{data.club.address}</span>
             )}
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {data.club.website && (
             <Button variant="outline" asChild>
               <a
@@ -392,7 +392,7 @@ export default function ClubSponsorsPage() {
                       </Badge>
                     )}
                   </h3>
-                  <div className="rounded-md border">
+                  <div className="overflow-x-auto rounded-xl border">
                     <Table>
                       <TableHeader>
                         <TableRow>
@@ -433,7 +433,7 @@ export default function ClubSponsorsPage() {
                                       {name && (
                                         <div className="text-sm">{name}</div>
                                       )}
-                                      <div className="text-sm text-blue-600">
+                                      <div className="text-sm text-primary">
                                         {email}
                                       </div>
                                     </div>
