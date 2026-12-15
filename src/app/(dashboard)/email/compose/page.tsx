@@ -330,7 +330,7 @@ function EmailComposerContent() {
               <div className="flex items-center justify-center py-12">
                 <div className="text-center">
                   <svg
-                    className="mx-auto h-8 w-8 animate-spin text-blue-600"
+                    className="mx-auto h-8 w-8 animate-spin text-primary"
                     xmlns="http://www.w3.org/2000/svg"
                     fill="none"
                     viewBox="0 0 24 24"

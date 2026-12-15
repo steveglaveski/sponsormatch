@@ -17,7 +17,7 @@ export function VideoModal({ videoId, thumbnailUrl }: VideoModalProps) {
       {/* Thumbnail Button */}
       <button
         onClick={() => setIsOpen(true)}
-        className="group relative mx-auto mt-8 block w-full max-w-md overflow-hidden rounded-xl shadow-lg transition-all hover:shadow-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
+        className="group relative mx-auto mt-8 block w-full max-w-3xl overflow-hidden rounded-2xl shadow-lg transition-all hover:shadow-xl focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
       >
         {/* Thumbnail Image */}
         <div className="relative aspect-video bg-neutral-200">
@@ -32,7 +32,7 @@ export function VideoModal({ videoId, thumbnailUrl }: VideoModalProps) {
           <div className="absolute inset-0 flex items-center justify-center">
             <div className="flex h-16 w-16 items-center justify-center rounded-full bg-white/90 shadow-lg transition-transform group-hover:scale-110">
               <svg
-                className="h-8 w-8 text-blue-600 ml-1"
+                className="ml-1 h-8 w-8 text-primary"
                 fill="currentColor"
                 viewBox="0 0 24 24"
               >

@@ -241,12 +241,12 @@ function BillingContent() {
             <Card
               key={tier}
               className={`relative ${
-                isPopular ? "border-blue-500 border-2" : ""
+                isPopular ? "border-primary border-2 ring-2 ring-primary" : ""
               } ${isCurrent ? "bg-neutral-50" : ""}`}
             >
               {isPopular && (
                 <div className="absolute -top-3 left-1/2 -translate-x-1/2">
-                  <Badge className="bg-blue-500">Most Popular</Badge>
+                  <Badge>Most popular</Badge>
                 </div>
               )}
               <CardHeader>

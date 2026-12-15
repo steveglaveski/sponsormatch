@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { SPORT_TYPES } from "@/lib/constants";
+import { AddressAutocomplete } from "@/components/address-autocomplete";
 
 interface UserProfile {
   id: string;
@@ -259,17 +260,18 @@ export default function SettingsPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="clubAddress">Club Location *</Label>
-                  <Input
+                  <Label htmlFor="clubAddress">Club location *</Label>
+                  <AddressAutocomplete
                     id="clubAddress"
-                    placeholder="123 Main St, Melbourne VIC 3000"
+                    placeholder="Richmond VIC, or 123 Swan St"
                     value={clubAddress}
-                    onChange={(e) => setClubAddress(e.target.value)}
+                    onChange={setClubAddress}
+                    onSelect={(place) => setClubAddress(place.address)}
                     required
                     disabled={isSaving}
                   />
-                  <p className="text-xs text-neutral-500">
-                    Full address including suburb and state
+                  <p className="text-xs text-muted-foreground">
+                    Australian suggestions appear as you type. The saved value is still the address text.
                   </p>
                 </div>
 
@@ -411,15 +413,15 @@ export default function SettingsPage() {
             <CardContent>
               <ul className="space-y-2 text-sm text-neutral-600">
                 <li className="flex gap-2">
-                  <span className="text-blue-600">•</span>
+                  <span className="text-primary">•</span>
                   Complete your profile to enable AI email generation
                 </li>
                 <li className="flex gap-2">
-                  <span className="text-blue-600">•</span>
+                  <span className="text-primary">•</span>
                   Use your official club name for credibility
                 </li>
                 <li className="flex gap-2">
-                  <span className="text-blue-600">•</span>
+                  <span className="text-primary">•</span>
                   Include suburb and state in your address
                 </li>
               </ul>
