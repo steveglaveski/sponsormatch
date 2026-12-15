@@ -9,7 +9,7 @@ import { MAX_ACCOUNTS_PER_IP, WHITELISTED_IPS } from "./constants";
 export async function getClientIp(): Promise<string | null> {
   const headersList = await headers();
 
-  // Check x-forwarded-for first (common for proxied requests like Vercel)
+  // Check x-forwarded-for first (set by reverse proxies: Vercel, App Runner, ALB)
   const forwardedFor = headersList.get("x-forwarded-for");
   if (forwardedFor) {
     // x-forwarded-for can contain multiple IPs, the first is the client
@@ -32,7 +32,7 @@ export async function getClientIp(): Promise<string | null> {
  * Check if an IP is whitelisted
  */
 export function isIpWhitelisted(ip: string): boolean {
-  return WHITELISTED_IPS.includes(ip as any);
+  return (WHITELISTED_IPS as readonly string[]).includes(ip);
 }
 
 /**

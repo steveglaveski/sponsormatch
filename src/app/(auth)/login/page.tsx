@@ -113,7 +113,7 @@ function LoginForm() {
             <span className="w-full border-t" />
           </div>
           <div className="relative flex justify-center text-xs uppercase">
-            <span className="bg-white px-2 text-neutral-500">Or continue with email</span>
+            <span className="bg-card px-2 text-muted-foreground">Or continue with email</span>
           </div>
         </div>
 
@@ -157,9 +157,9 @@ function LoginForm() {
       </CardContent>
 
       <CardFooter className="justify-center">
-        <p className="text-sm text-neutral-600">
+        <p className="text-sm text-muted-foreground">
           Don&apos;t have an account?{" "}
-          <Link href="/signup" className="font-medium text-blue-600 hover:underline">
+          <Link href="/signup" className="font-medium text-primary hover:underline">
             Sign up
           </Link>
         </p>

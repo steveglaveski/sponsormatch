@@ -3,14 +3,16 @@ import { getServerSession } from "next-auth";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { SPORT_TYPES } from "@/lib/constants";
+import { SPORT_TYPES, type SportType } from "@/lib/constants";
 
 const profileSchema = z.object({
   name: z.string().min(2).max(100).optional(),
   clubName: z.string().min(2).max(100),
-  clubSport: z.string().refine((val) => SPORT_TYPES.includes(val as any), {
-    message: "Invalid sport type",
-  }),
+  clubSport: z.string().refine(
+    (val): val is SportType =>
+      (SPORT_TYPES as readonly string[]).includes(val),
+    { message: "Invalid sport type" }
+  ),
   clubAddress: z.string().min(5).max(200),
 });
 

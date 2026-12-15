@@ -2,7 +2,13 @@
 // Learn more about Prisma schema: https://pris.ly/d/prisma-schema
 
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
+  // `native` matches the machine that runs `prisma generate`.
+  // debian-openssl-3.0.x: the bookworm image (App Runner and ECS).
+  // rhel-openssl-3.0.x: Amazon Linux 2023, which is Amplify Hosting's SSR
+  // compute. Prisma loads only the engine that matches the process, so the
+  // extra binaries are unused on Vercel, Debian, and local dev.
+  binaryTargets = ["native", "debian-openssl-3.0.x", "rhel-openssl-3.0.x"]
 }
 
 datasource db {

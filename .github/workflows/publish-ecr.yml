@@ -1,0 +1,117 @@
+# Build the production image and push it to ECR.
+# Manual only. Nothing here runs on push or pull request.
+#
+# Repository secrets:
+#   AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_REGION, AWS_ACCOUNT_ID
+#   ECR_REPOSITORY                         optional, default sponsormatch
+#   NEXT_PUBLIC_GOOGLE_MAPS_API_KEY        optional build-arg for the map
+#   DATABASE_URL                           only if "Run migrations" is checked
+#   APP_RUNNER_SERVICE_ARN                 only if "Start App Runner deployment" is checked
+
+name: Publish image to ECR
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: Image tag to push
+        required: true
+        default: latest
+        type: string
+      run_migrations:
+        description: Run prisma migrate deploy with the DATABASE_URL secret
+        required: true
+        default: false
+        type: boolean
+      start_deployment:
+        description: Call App Runner StartDeployment after the push
+        required: true
+        default: false
+        type: boolean
+
+concurrency:
+  group: publish-ecr
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Require AWS secrets
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_REGION: ${{ secrets.AWS_REGION }}
+          AWS_ACCOUNT_ID: ${{ secrets.AWS_ACCOUNT_ID }}
+        run: |
+          missing=0
+          for name in AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_REGION AWS_ACCOUNT_ID; do
+            if [ -z "${!name}" ]; then
+              echo "::error::GitHub secret $name is not set"
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ secrets.AWS_REGION }}
+
+      - name: Log in to Amazon ECR
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push
+        env:
+          AWS_REGION: ${{ secrets.AWS_REGION }}
+          AWS_ACCOUNT_ID: ${{ secrets.AWS_ACCOUNT_ID }}
+          ECR_REPOSITORY: ${{ secrets.ECR_REPOSITORY }}
+          IMAGE_TAG: ${{ inputs.image_tag }}
+          NEXT_PUBLIC_GOOGLE_MAPS_API_KEY: ${{ secrets.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY }}
+        run: |
+          set -euo pipefail
+          repo="${ECR_REPOSITORY:-sponsormatch}"
+          image="${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/${repo}"
+          sha_tag="sha-${GITHUB_SHA::12}"
+          docker build \
+            --platform linux/amd64 \
+            --build-arg "NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=${NEXT_PUBLIC_GOOGLE_MAPS_API_KEY}" \
+            -t "${image}:${IMAGE_TAG}" \
+            -t "${image}:${sha_tag}" \
+            .
+          docker push "${image}:${IMAGE_TAG}"
+          docker push "${image}:${sha_tag}"
+          echo "IMAGE=${image}:${IMAGE_TAG}" >> "$GITHUB_ENV"
+          echo "Pushed ${image}:${IMAGE_TAG} and ${image}:${sha_tag}"
+
+      - name: Apply database migrations
+        if: inputs.run_migrations
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${DATABASE_URL}" ]; then
+            echo "::error::DATABASE_URL secret is required when run migrations is enabled"
+            exit 1
+          fi
+          docker run --rm -e DATABASE_URL "${IMAGE}" migrate
+
+      - name: Start App Runner deployment
+        if: inputs.start_deployment
+        env:
+          APP_RUNNER_SERVICE_ARN: ${{ secrets.APP_RUNNER_SERVICE_ARN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${APP_RUNNER_SERVICE_ARN}" ]; then
+            echo "::error::APP_RUNNER_SERVICE_ARN secret is required when start deployment is enabled"
+            exit 1
+          fi
+          aws apprunner start-deployment --service-arn "${APP_RUNNER_SERVICE_ARN}"

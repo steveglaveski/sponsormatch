@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { MarketingHeader } from "@/components/marketing-header";
 
 export const metadata = {
   title: "Terms of Service | SponsorMatch",
@@ -7,23 +8,8 @@ export const metadata = {
 
 export default function TermsPage() {
   return (
-    <div className="min-h-screen bg-white">
-      {/* Navigation */}
-      <nav className="border-b">
-        <div className="container mx-auto flex h-16 items-center justify-between px-4">
-          <Link href="/" className="text-xl font-bold text-blue-600">
-            SponsorMatch
-          </Link>
-          <div className="flex items-center gap-4">
-            <Link
-              href="/login"
-              className="text-sm font-medium text-neutral-600 hover:text-neutral-900"
-            >
-              Sign in
-            </Link>
-          </div>
-        </div>
-      </nav>
+    <div className="min-h-screen bg-background">
+      <MarketingHeader />
 
       {/* Content */}
       <main className="container mx-auto max-w-4xl px-4 py-12">
@@ -228,7 +214,7 @@ export default function TermsPage() {
         </div>
 
         <div className="mt-12 pt-8 border-t">
-          <Link href="/" className="text-blue-600 hover:underline">
+          <Link href="/" className="text-primary hover:underline">
             &larr; Back to Home
           </Link>
         </div>

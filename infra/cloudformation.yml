@@ -1,0 +1,241 @@
+# SponsorMatch on AWS App Runner, from an image in ECR.
+#
+# This does not build the image. Push an image first (see docs/DEPLOY_AWS.md),
+# put the runtime configuration in the Secrets Manager secret this stack
+# creates, then update the stack with CreateService=true.
+#
+# App Runner has no source-build configuration file here on purpose. A root
+# apprunner.yaml is for a repository App Runner builds itself, and it would
+# bypass this image. The service runs the Docker image.
+#
+#   aws cloudformation deploy \
+#     --template-file infra/cloudformation.yml \
+#     --stack-name sponsormatch \
+#     --capabilities CAPABILITY_IAM \
+#     --parameter-overrides CreateService=false
+
+AWSTemplateFormatVersion: "2010-09-09"
+Description: ECR repository, Secrets Manager secret, and optional App Runner service for SponsorMatch.
+
+Parameters:
+  RepositoryName:
+    Type: String
+    Default: sponsormatch
+    AllowedPattern: "[a-z0-9][a-z0-9._/-]{1,127}"
+    Description: ECR repository name. Match the ECR_REPOSITORY GitHub secret if you set one.
+  ImageTag:
+    Type: String
+    Default: latest
+    Description: Tag App Runner pulls. Push this tag before CreateService is true.
+  CreateService:
+    Type: String
+    Default: "false"
+    AllowedValues:
+      - "true"
+      - "false"
+    Description: >
+      Create the App Runner service. Leave false until the image is in ECR
+      and the secret JSON has been replaced. A missing image fails the stack.
+  Cpu:
+    Type: String
+    Default: "1024"
+    AllowedValues:
+      - "256"
+      - "512"
+      - "1024"
+      - "2048"
+      - "4096"
+    Description: App Runner CPU units. 1024 is 1 vCPU.
+  Memory:
+    Type: String
+    Default: "2048"
+    AllowedValues:
+      - "512"
+      - "1024"
+      - "2048"
+      - "3072"
+      - "4096"
+      - "6144"
+      - "8192"
+      - "10240"
+      - "12288"
+    Description: Memory in MB. 1 vCPU supports 2, 3, or 4 GB. The default pair is 1 vCPU and 2 GB.
+  MaxInstances:
+    Type: Number
+    Default: 2
+    MinValue: 1
+    MaxValue: 25
+    Description: Upper bound on active instances so a traffic spike cannot grow the bill without a limit.
+  ServiceName:
+    Type: String
+    Default: sponsormatch
+    AllowedPattern: "[A-Za-z0-9][A-Za-z0-9-]{2,38}"
+    Description: App Runner service name.
+
+Conditions:
+  CreateAppRunnerService: !Equals [!Ref CreateService, "true"]
+
+Resources:
+  Repository:
+    Type: AWS::ECR::Repository
+    Properties:
+      RepositoryName: !Ref RepositoryName
+      ImageTagMutability: MUTABLE
+      ImageScanningConfiguration:
+        ScanOnPush: true
+      EmptyOnDelete: true
+      LifecyclePolicy:
+        LifecyclePolicyText: |
+          {
+            "rules": [
+              {
+                "rulePriority": 1,
+                "description": "Keep the 10 most recent images",
+                "selection": {
+                  "tagStatus": "any",
+                  "countType": "imageCountMoreThan",
+                  "countNumber": 10
+                },
+                "action": { "type": "expire" }
+              }
+            ]
+          }
+
+  AppSecret:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Name: !Sub "${AWS::StackName}/app"
+      Description: >
+        JSON object of SponsorMatch runtime environment variables. CloudFormation
+        stores a random placeholder on create and does not overwrite later
+        updates. Replace it with infra/secrets.example.json before starting
+        the service. See docs/DEPLOY_AWS.md.
+      # No SecretString: a value set here would reset the real secret on every
+      # stack update. The generated placeholder is not valid JSON; replace it.
+
+  EcrAccessRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: build.apprunner.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSAppRunnerServicePolicyForECRAccess
+
+  InstanceRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: tasks.apprunner.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: ReadSponsorMatchSecret
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - secretsmanager:GetSecretValue
+                  - secretsmanager:DescribeSecret
+                Resource: !Ref AppSecret
+
+  AutoScaling:
+    Type: AWS::AppRunner::AutoScalingConfiguration
+    Condition: CreateAppRunnerService
+    Properties:
+      AutoScalingConfigurationName: !Sub "${ServiceName}-scaling"
+      MinSize: 1
+      MaxSize: !Ref MaxInstances
+      MaxConcurrency: 80
+
+  Service:
+    Type: AWS::AppRunner::Service
+    Condition: CreateAppRunnerService
+    DependsOn: AppSecret
+    Properties:
+      ServiceName: !Ref ServiceName
+      AutoScalingConfigurationArn: !GetAtt AutoScaling.AutoScalingConfigurationArn
+      InstanceConfiguration:
+        Cpu: !Ref Cpu
+        Memory: !Ref Memory
+        InstanceRoleArn: !GetAtt InstanceRole.Arn
+      HealthCheckConfiguration:
+        Protocol: HTTP
+        Path: /api/health
+        Interval: 10
+        Timeout: 5
+        HealthyThreshold: 1
+        UnhealthyThreshold: 5
+      SourceConfiguration:
+        AutoDeploymentsEnabled: false
+        AuthenticationConfiguration:
+          AccessRoleArn: !GetAtt EcrAccessRole.Arn
+        ImageRepository:
+          ImageIdentifier: !Sub "${AWS::AccountId}.dkr.ecr.${AWS::Region}.amazonaws.com/${RepositoryName}:${ImageTag}"
+          ImageRepositoryType: ECR
+          ImageConfiguration:
+            Port: "3000"
+            RuntimeEnvironmentVariables:
+              - Name: NODE_ENV
+                Value: production
+              - Name: HOSTNAME
+                Value: 0.0.0.0
+            RuntimeEnvironmentSecrets:
+              - Name: DATABASE_URL
+                Value: !Sub "${AppSecret}:DATABASE_URL::"
+              - Name: NEXTAUTH_URL
+                Value: !Sub "${AppSecret}:NEXTAUTH_URL::"
+              - Name: NEXTAUTH_SECRET
+                Value: !Sub "${AppSecret}:NEXTAUTH_SECRET::"
+              - Name: GOOGLE_CLIENT_ID
+                Value: !Sub "${AppSecret}:GOOGLE_CLIENT_ID::"
+              - Name: GOOGLE_CLIENT_SECRET
+                Value: !Sub "${AppSecret}:GOOGLE_CLIENT_SECRET::"
+              - Name: GOOGLE_MAPS_API_KEY
+                Value: !Sub "${AppSecret}:GOOGLE_MAPS_API_KEY::"
+              - Name: STRIPE_SECRET_KEY
+                Value: !Sub "${AppSecret}:STRIPE_SECRET_KEY::"
+              - Name: STRIPE_WEBHOOK_SECRET
+                Value: !Sub "${AppSecret}:STRIPE_WEBHOOK_SECRET::"
+              - Name: STRIPE_PRICE_STARTER
+                Value: !Sub "${AppSecret}:STRIPE_PRICE_STARTER::"
+              - Name: STRIPE_PRICE_PRO
+                Value: !Sub "${AppSecret}:STRIPE_PRICE_PRO::"
+              - Name: STRIPE_PRICE_UNLIMITED
+                Value: !Sub "${AppSecret}:STRIPE_PRICE_UNLIMITED::"
+              - Name: RESEND_API_KEY
+                Value: !Sub "${AppSecret}:RESEND_API_KEY::"
+              - Name: EMAIL_FROM
+                Value: !Sub "${AppSecret}:EMAIL_FROM::"
+              - Name: HUNTER_API_KEY
+                Value: !Sub "${AppSecret}:HUNTER_API_KEY::"
+              - Name: ANTHROPIC_API_KEY
+                Value: !Sub "${AppSecret}:ANTHROPIC_API_KEY::"
+
+Outputs:
+  RepositoryUri:
+    Description: Push the image here. Append :tag
+    Value: !Sub "${AWS::AccountId}.dkr.ecr.${AWS::Region}.amazonaws.com/${RepositoryName}"
+  SecretArn:
+    Description: Replace this secret's value with the JSON runtime configuration before creating the service.
+    Value: !Ref AppSecret
+  EcrAccessRoleArn:
+    Value: !GetAtt EcrAccessRole.Arn
+  InstanceRoleArn:
+    Value: !GetAtt InstanceRole.Arn
+  ServiceArn:
+    Condition: CreateAppRunnerService
+    Description: Value for the APP_RUNNER_SERVICE_ARN GitHub secret.
+    Value: !GetAtt Service.ServiceArn
+  ServiceUrl:
+    Condition: CreateAppRunnerService
+    Description: Hostname App Runner assigns. The public origin is https:// plus this host, until a custom domain is attached.
+    Value: !GetAtt Service.ServiceUrl

@@ -1,0 +1,26 @@
+# Amplify Hosting build for Next.js SSR (WEB_COMPUTE).
+# The Docker image and Vercel are separate. Do not set DOCKER_BUILD here:
+# that switches next.config to standalone output, which Amplify does not run.
+version: 1
+frontend:
+  phases:
+    preBuild:
+      commands:
+        # Next.js 16 needs Node >= 20.9. .nvmrc asks for 22. Install it when
+        # this build image does not already provide it.
+        - nvm use 22 || nvm install 22
+        - node --version
+        - npm ci
+    build:
+      commands:
+        - sh scripts/write-amplify-env.sh
+        - npx prisma generate
+        - npm run build
+  artifacts:
+    baseDirectory: .next
+    files:
+      - '**/*'
+  cache:
+    paths:
+      - node_modules/**/*
+      - .next/cache/**/*

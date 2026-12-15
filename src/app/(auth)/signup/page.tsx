@@ -114,7 +114,7 @@ export default function SignupPage() {
             <span className="w-full border-t" />
           </div>
           <div className="relative flex justify-center text-xs uppercase">
-            <span className="bg-white px-2 text-neutral-500">Or continue with email</span>
+            <span className="bg-card px-2 text-muted-foreground">Or continue with email</span>
           </div>
         </div>
 
@@ -161,7 +161,7 @@ export default function SignupPage() {
               required
               disabled={isLoading}
             />
-            <p className="text-xs text-neutral-500">
+            <p className="text-xs text-muted-foreground">
               Min 8 characters with uppercase, lowercase, and a number
             </p>
           </div>
@@ -186,9 +186,9 @@ export default function SignupPage() {
       </CardContent>
 
       <CardFooter className="justify-center">
-        <p className="text-sm text-neutral-600">
+        <p className="text-sm text-muted-foreground">
           Already have an account?{" "}
-          <Link href="/login" className="font-medium text-blue-600 hover:underline">
+          <Link href="/login" className="font-medium text-primary hover:underline">
             Sign in
           </Link>
         </p>

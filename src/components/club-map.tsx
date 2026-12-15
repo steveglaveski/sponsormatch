@@ -34,23 +34,22 @@ export function ClubMap({
   onClubSelect,
 }: ClubMapProps) {
   const mapRef = useRef<HTMLDivElement>(null);
+  const markersRef = useRef<google.maps.Marker[]>([]);
   const [map, setMap] = useState<google.maps.Map | null>(null);
-  const [markers, setMarkers] = useState<google.maps.Marker[]>([]);
   const [selectedClub, setSelectedClub] = useState<Club | null>(null);
   const [mapLoaded, setMapLoaded] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
+  const [error, setError] = useState<string | null>(
+    apiKey ? null : "Google Maps API key not configured"
+  );
 
   // Load Google Maps script
   useEffect(() => {
-    if (window.google?.maps) {
-      setMapLoaded(true);
-      return;
-    }
+    if (!apiKey || error) return;
 
-    const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
-    if (!apiKey) {
-      setError("Google Maps API key not configured");
-      return;
+    if (window.google?.maps) {
+      const timeoutId = window.setTimeout(() => setMapLoaded(true), 0);
+      return () => window.clearTimeout(timeoutId);
     }
 
     const script = document.createElement("script");
@@ -67,7 +66,7 @@ export function ClubMap({
         document.head.removeChild(script);
       }
     };
-  }, []);
+  }, [apiKey, error]);
 
   // Initialize map
   useEffect(() => {
@@ -111,7 +110,7 @@ export function ClubMap({
     if (!map || !mapLoaded) return;
 
     // Clear existing markers
-    markers.forEach((marker) => marker.setMap(null));
+    markersRef.current.forEach((marker) => marker.setMap(null));
 
     const newMarkers: google.maps.Marker[] = [];
     const bounds = new window.google.maps.LatLngBounds();
@@ -145,7 +144,7 @@ export function ClubMap({
       bounds.extend({ lat: club.latitude, lng: club.longitude });
     });
 
-    setMarkers(newMarkers);
+    markersRef.current = newMarkers;
 
     // Fit map to show all markers
     if (clubs.length > 0) {
@@ -223,7 +222,7 @@ export function ClubMap({
       {/* Legend */}
       <div className="absolute top-4 right-4 bg-white rounded-lg shadow-md p-3 text-sm">
         <div className="flex items-center gap-2 mb-2">
-          <div className="w-3 h-3 rounded-full bg-blue-500 border-2 border-blue-700" />
+          <div className="h-3 w-3 rounded-full border-2 border-primary bg-primary/70" />
           <span>Your location</span>
         </div>
         <div className="flex items-center gap-2">
