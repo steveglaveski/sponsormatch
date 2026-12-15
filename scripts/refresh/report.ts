@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { estimateGoogleCost } from "./cost";
-import type { ApiUsage, HunterTarget, PlannedWrite, RefreshReport, RefreshSummary } from "./types";
+import type { ApiUsage, ExcludedPlace, HunterTarget, PlannedWrite, RefreshReport, RefreshSummary } from "./types";
 import { REPORT_VERSION, SEASON_LABEL } from "./types";
 
 export const SCHEMA_RECOMMENDATIONS = [
@@ -19,6 +19,7 @@ export function buildReport(options: {
   seasonYear: number;
   runOptions: Record<string, unknown>;
   writes: PlannedWrite[];
+  excluded?: ExcludedPlace[];
   summary: RefreshSummary;
   apiUsage: ApiUsage;
   hunterQueue: HunterTarget[];
@@ -37,6 +38,7 @@ export function buildReport(options: {
     estimatedCostUsd: estimateGoogleCost(options.apiUsage),
     schemaRecommendations: SCHEMA_RECOMMENDATIONS,
     writes: options.writes,
+    excluded: options.excluded ?? [],
     hunterQueue: options.hunterQueue,
     notes: options.notes,
     applyErrors: options.applyErrors,
@@ -87,5 +89,6 @@ export function readReport(raw: string): RefreshReport {
     throw new Error(`This tool reads report version ${REPORT_VERSION}. The file is version ${String(parsed.version)}.`);
   }
   if (!Array.isArray(parsed.writes)) throw new Error("Report is missing writes.");
+  if (!Array.isArray(parsed.excluded)) parsed.excluded = [];
   return parsed;
 }

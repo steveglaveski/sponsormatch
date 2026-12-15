@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { mkdtemp, readFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { filterFingerprint, parseArgs, UsageError } from "../../scripts/refresh/args";
+import { emptyCheckpoint, saveCheckpoint } from "../../scripts/refresh/checkpoint";
+import { considerPlace, exclusionReason } from "../../scripts/refresh/club-quality";
 import { statementFor } from "../../scripts/refresh/apply";
 import { estimateGoogleCost } from "../../scripts/refresh/cost";
 import { discoveryRequestCount, everyStateHasACentre, SEARCH_CENTRES, SPORT_QUERIES } from "../../scripts/refresh/grid";
@@ -26,6 +31,7 @@ import {
   planHunterTargets,
   planIndustry,
   planNewClub,
+  planNonAuClub,
   planScrapedSponsor,
   planSeasonLinks,
   selectPendingClubs,
@@ -34,11 +40,14 @@ import {
 } from "../../scripts/refresh/match";
 import {
   canonicalWebsite,
+  deriveAddressLocation,
   normaliseName,
   parseAddressComponents,
   parseAustralianFormattedAddress,
   phonesEquivalent,
+  stateFromAustralianPostcode,
 } from "../../scripts/refresh/normalise";
+import { isGoverningBodyWebsite, sanitiseSponsorIdentity } from "../../scripts/refresh/sponsors";
 import { RateLimiter } from "../../scripts/refresh/rate-limit";
 import { writesToCsv } from "../../scripts/refresh/report";
 import { assertSafeSql, buildClubInsert, buildClubUpdate, buildSponsorUpdate, SELECT_CLUBS } from "../../scripts/refresh/sql";
@@ -279,6 +288,50 @@ describe("club de-duplication and matching", () => {
     const selected = selectPendingClubs(rows, new Set(["done"]), { states: ["VIC"], sports: ["Cricket"], limit: 10 });
     assert.deepEqual(selected.map((row) => row.id), ["old"]);
   });
+
+  it("derives VIC from the address when state and suburb columns are null", () => {
+    const located = deriveAddressLocation("Kennington Oval, Richmond VIC 3121, Australia");
+    assert.equal(located.country, "AU");
+    assert.equal(located.state, "VIC");
+    assert.equal(located.suburb, "Richmond");
+    assert.equal(located.postcode, "3121");
+    assert.equal(deriveAddressLocation("Melbourne, Victoria, Australia").state, "VIC");
+    assert.equal(stateFromAustralianPostcode("3121"), "VIC");
+    assert.equal(stateFromAustralianPostcode("2000"), "NSW");
+    assert.equal(stateFromAustralianPostcode("0800"), "NT");
+
+    const rows = [
+      club({
+        id: "from-address",
+        state: null,
+        suburb: null,
+        postcode: null,
+        sport: "Cricket",
+        address: "Kennington Oval, Richmond VIC 3121, Australia",
+        updatedAt: "2026-03-01T00:00:00.000Z",
+      }),
+      club({
+        id: "foreign",
+        state: null,
+        suburb: null,
+        postcode: null,
+        sport: "Cricket",
+        address: "123 Main St, Austin, TX 78701, USA",
+        latitude: 30.27,
+        longitude: -97.74,
+      }),
+    ];
+    const selected = selectPendingClubs(rows, new Set(), { states: ["VIC"], sports: ["Cricket"], limit: 25 });
+    assert.deepEqual(selected.map((row) => row.id), ["from-address"]);
+    assert.equal(planNonAuClub(rows[1]).action, "non_au");
+    assert.equal(deriveAddressLocation(rows[1].address, rows[1].latitude, rows[1].longitude).country, "non_au");
+
+    const backfill = planExistingClub(rows[0], null, { sportFallback: null });
+    assert.equal(backfill?.action, "update");
+    assert.equal(backfill?.club?.state, "VIC");
+    assert.equal(backfill?.club?.suburb, "Richmond");
+    assert.equal(backfill?.club?.postcode, "3121");
+  });
 });
 
 describe("sponsor matching and the current season", () => {
@@ -393,6 +446,57 @@ describe("sponsor matching and the current season", () => {
     });
     assert.equal(unresolved.writes.some((write) => write.action === "demote"), false);
     assert.equal(unresolved.writes.some((write) => write.action === "upsert"), true);
+  });
+});
+
+describe("new club quality and sponsor names", () => {
+  it("rejects the non-clubs from the cricket dry run and keeps a club", () => {
+    const cases: Array<[string, string[] | undefined, string | null]> = [
+      ["Cricketers Arms Hotel", ["lodging", "bar"], "places type lodging"],
+      ["Committee Room Restaurant", ["restaurant"], "places type restaurant"],
+      ["Shane Warne Stand", ["stadium", "point_of_interest"], "name looks like a stand"],
+      ["MCG Warm Up Cricket Pitch", ["stadium"], "name looks like a pitch"],
+      ["Cricket Australia", ["point_of_interest"], "name looks like a governing body"],
+      ["Ramsden Street Reserve", ["park"], "name looks like a reserve"],
+      ["Concept Cricket Academy", [], "name looks like an academy or coaching business"],
+      ["MCCA", [], "name is not club-like"],
+      ["Maddy Bisht", [], "name is not club-like"],
+      ["Alix & Jones", [], "name is not club-like"],
+      ["Legends Indoor Sports", [], "name looks like an indoor centre"],
+      ["CrickZilla", [], "name is not club-like"],
+      ["Richmond Cricket Club", ["stadium", "point_of_interest"], null],
+      ["Hawthorn CC", [], null],
+    ];
+    for (const [name, types, reason] of cases) {
+      assert.equal(exclusionReason(name, types), reason, name);
+    }
+  });
+
+  it("dedupes a repeated place id inside one run", () => {
+    const seen = new Set<string>();
+    const first = considerPlace({ placeId: "same", name: "Concept Cricket Academy", types: [] }, seen);
+    const second = considerPlace({ placeId: "same", name: "Concept Cricket Academy", types: [] }, seen);
+    assert.equal(first.action, "exclude");
+    assert.equal(second.action, "duplicate");
+  });
+
+  it("strips link boilerplate and falls back to the sponsor domain", () => {
+    assert.deepEqual(sanitiseSponsorIdentity("(opens new window)", "https://hola.health"), {
+      name: "Hola",
+      website: "https://hola.health",
+    });
+    assert.deepEqual(sanitiseSponsorIdentity("Hola Health (opens new window)", "https://hola.health"), {
+      name: "Hola Health",
+      website: "https://hola.health",
+    });
+    assert.equal(sanitiseSponsorIdentity("opens new window", null), null);
+    assert.equal(sanitiseSponsorIdentity("X", null), null);
+    assert.deepEqual(sanitiseSponsorIdentity("click here", "https://hola.health"), {
+      name: "Hola",
+      website: "https://hola.health",
+    });
+    assert.equal(isGoverningBodyWebsite("https://www.cricket.com.au/sponsors"), true);
+    assert.equal(isGoverningBodyWebsite("https://carlton.cricket.com.au"), false);
   });
 });
 
@@ -616,6 +720,19 @@ describe("cost, grid, and CLI defaults", () => {
     const fingerprint = filterFingerprint(parseArgs(["--state", "NSW", "--limit", "5"]));
     const again = filterFingerprint(parseArgs(["--limit", "50", "--state", "NSW"]));
     assert.equal(fingerprint.hash, again.hash);
+  });
+
+  it("serialises concurrent checkpoint saves", async () => {
+    const directory = await mkdtemp(path.join(tmpdir(), "refresh-checkpoint-"));
+    const file = path.join(directory, "refresh-checkpoint.json");
+    const checkpoint = emptyCheckpoint("hash", "label", "2026-12-15T00:00:00.000Z");
+    await Promise.all([
+      saveCheckpoint(file, checkpoint),
+      saveCheckpoint(file, checkpoint),
+      saveCheckpoint(file, checkpoint),
+    ]);
+    const saved = JSON.parse(await readFile(file, "utf8")) as { version: number };
+    assert.equal(saved.version, 1);
   });
 
   it("spaces Google calls", async () => {

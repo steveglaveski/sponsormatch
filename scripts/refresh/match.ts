@@ -4,11 +4,13 @@ import {
   blankToNull,
   canonicalWebsite,
   coordinatesClose,
+  deriveAddressLocation,
   isAustralianCoordinate,
   normaliseName,
   normalisePostcode,
   normaliseState,
   phonesEquivalent,
+  type DerivedAddress,
 } from "./normalise";
 import type {
   ClubSet,
@@ -28,16 +30,27 @@ export function sportForPlace(name: string, types: string[], fallback: string | 
   return inferSportType(name, types) ?? fallback;
 }
 
+export function clubLocation(club: Pick<ExistingClub, "state" | "suburb" | "postcode" | "address" | "latitude" | "longitude">): DerivedAddress {
+  const derived = deriveAddressLocation(club.address, club.latitude, club.longitude);
+  return {
+    ...derived,
+    state: normaliseState(club.state) ?? derived.state,
+    suburb: blankToNull(club.suburb) ?? derived.suburb,
+    postcode: normalisePostcode(club.postcode) ?? derived.postcode,
+  };
+}
+
 export function selectPendingClubs(
   clubs: ExistingClub[],
   appliedIds: ReadonlySet<string>,
   filters: { states: string[] | null; sports: string[] | null; limit: number | null },
 ): ExistingClub[] {
   let rows = clubs.filter((club) => !appliedIds.has(club.id));
+  rows = rows.filter((club) => deriveAddressLocation(club.address, club.latitude, club.longitude).country !== "non_au");
   if (filters.states?.length) {
     const want = new Set(filters.states);
     rows = rows.filter((club) => {
-      const state = normaliseState(club.state);
+      const state = clubLocation(club).state;
       return state != null && want.has(state);
     });
   }
@@ -182,6 +195,15 @@ export function planExistingClub(
   options: { sportFallback: string | null; missingStatus?: string },
 ): PlannedWrite | null {
   if (!place) {
+    const backfill = addressBackfill(club);
+    if (backfill) {
+      return {
+        ...backfill,
+        note: options.missingStatus
+          ? `Google returned ${options.missingStatus}. State, suburb, and postcode were filled from the address. The row was kept.`
+          : "No confident Google match. State, suburb, and postcode were filled from the address. The row was kept.",
+      };
+    }
     return {
       entity: "club",
       action: "place_not_found",
@@ -243,6 +265,13 @@ export function planExistingClub(
   const postcode = normalisePostcode(place.postcode);
   if (postcode && postcode !== club.postcode) push("postcode", club.postcode, postcode);
 
+  const derived = deriveAddressLocation(club.address, club.latitude, club.longitude);
+  if (derived.country !== "non_au") {
+    if (!normaliseState(club.state) && !set.state && derived.state) push("state", club.state, derived.state);
+    if (!blankToNull(club.suburb) && !set.suburb && derived.suburb) push("suburb", club.suburb, derived.suburb);
+    if (!normalisePostcode(club.postcode) && !set.postcode && derived.postcode) push("postcode", club.postcode, derived.postcode);
+  }
+
   if (
     place.latitude != null &&
     place.longitude != null &&
@@ -274,6 +303,49 @@ export function planExistingClub(
     note: flags.length
       ? `${flags.join(", ")}. The row is kept. businessStatus is not a column, so the flag is only in this report.`
       : "Matched to the existing club.",
+  };
+}
+
+function addressBackfill(club: ExistingClub): PlannedWrite | null {
+  const derived = deriveAddressLocation(club.address, club.latitude, club.longitude);
+  if (derived.country === "non_au") return null;
+  const set: ClubSet = {};
+  const fields: FieldChange[] = [];
+  if (!normaliseState(club.state) && derived.state) {
+    set.state = derived.state;
+    fields.push({ field: "state", from: club.state, to: derived.state });
+  }
+  if (!blankToNull(club.suburb) && derived.suburb) {
+    set.suburb = derived.suburb;
+    fields.push({ field: "suburb", from: club.suburb, to: derived.suburb });
+  }
+  if (!normalisePostcode(club.postcode) && derived.postcode) {
+    set.postcode = derived.postcode;
+    fields.push({ field: "postcode", from: club.postcode, to: derived.postcode });
+  }
+  if (fields.length === 0) return null;
+  return {
+    entity: "club",
+    action: "update",
+    id: club.id,
+    fields,
+    flags: [],
+    club: set,
+    planKey: club.googlePlaceId ?? club.id,
+    note: "Filled state, suburb, and postcode from the address.",
+  };
+}
+
+export function planNonAuClub(club: ExistingClub): PlannedWrite {
+  const derived = deriveAddressLocation(club.address, club.latitude, club.longitude);
+  return {
+    entity: "club",
+    action: "non_au",
+    id: club.id,
+    fields: [],
+    flags: ["non_au"],
+    planKey: club.id,
+    note: derived.reason ?? "Address is outside Australia. The row was left in place.",
   };
 }
 

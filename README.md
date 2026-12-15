@@ -69,7 +69,7 @@ Unit tests do not need a database or API keys:
 npm run test:refresh
 ```
 
-Dry-run one batch. This calls Google, writes `reports/refresh-*.json` and `.csv`, and does not write to Neon. The checkpoint remembers the responses, so the matching `--apply` does not call Google again.
+Dry-run one batch. This calls Google, writes `reports/refresh-*.json` and `.csv`, and does not write to Neon. The checkpoint in `reports/refresh-checkpoint.json` remembers Places and scrape responses. A later run with the same filters reuses that cache and does not call Google again for those clubs. Pass `--fresh` when you want a new pull, including after a run that cached the wrong places or sponsor names. Copy the JSON report aside before `--fresh` if you still want it. The matching `--apply` also reuses the checkpoint, so it does not call Google again.
 
 ```bash
 npx tsx scripts/refresh-data.ts --limit 25 --state VIC --sport Cricket
@@ -94,7 +94,11 @@ npx tsx scripts/refresh-data.ts --skip-sponsors --state NSW
 npx tsx scripts/refresh-data.ts --apply --skip-sponsors --state NSW
 ```
 
-Full national dry-run, then apply. Both are resumable. Repeat the same command after an interrupt. `--fresh` throws the checkpoint away and starts again.
+Full national dry-run, then apply. Both are resumable. Repeat the same command after an interrupt. `--fresh` ignores the checkpoint and fetches again:
+
+```bash
+npx tsx scripts/refresh-data.ts --fresh --limit 25 --state VIC --sport Cricket
+```
 
 ```bash
 npx tsx scripts/refresh-data.ts
@@ -137,7 +141,9 @@ Places calls at 5 per second are about 20–40 minutes for a full club refresh. 
 - Re-running `--apply` for the same checkpoint is safe: writes are upserts. It does not insert a second club for a place id already stored.
 - Ambiguous sponsor names are reported and not merged, so a current link is not cleared on that club.
 - Closed clubs remain visible in the product until `businessStatus` exists.
-- The checkpoint lives in `reports/`, which is gitignored. Copy the JSON report aside before `--fresh`.
+- The checkpoint caches API responses until you pass `--fresh`. A second dry run is not a new Google pull.
+- Clubs with a null `state` are matched from the address (`Richmond VIC 3121` or a state name) and from Australian postcode ranges. Addresses outside Australia are reported as `non_au` and left in the database.
+- Places that are hotels, restaurants, stadiums, academies, or governing bodies are listed under `excluded` and are not inserted.
 
 ## Deploy
 

@@ -53,6 +53,135 @@ export function normalisePostcode(input: string | null | undefined): string | nu
   return /^\d{4}$/.test(digits) ? digits : null;
 }
 
+/**
+ * Australia Post ranges. Used when Club.state is null and the address only
+ * has a postcode, which is how the current production rows are stored.
+ */
+export function stateFromAustralianPostcode(postcode: string | null | undefined): AustralianState | null {
+  const digits = normalisePostcode(postcode ?? null);
+  if (!digits) return null;
+  const value = Number(digits);
+  if ((value >= 200 && value <= 299) || (value >= 2600 && value <= 2618) || (value >= 2900 && value <= 2920)) {
+    return "ACT";
+  }
+  if (value >= 800 && value <= 999) return "NT";
+  if ((value >= 1000 && value <= 2599) || (value >= 2619 && value <= 2899) || (value >= 2921 && value <= 2999)) {
+    return "NSW";
+  }
+  if ((value >= 3000 && value <= 3999) || (value >= 8000 && value <= 8999)) return "VIC";
+  if ((value >= 4000 && value <= 4999) || (value >= 9000 && value <= 9999)) return "QLD";
+  if (value >= 5000 && value <= 5999) return "SA";
+  if (value >= 6000 && value <= 6999) return "WA";
+  if (value >= 7000 && value <= 7999) return "TAS";
+  return null;
+}
+
+const FOREIGN_COUNTRY =
+  /\b(united states|u\.s\.a\.?|usa|united kingdom|u\.k\.|great britain|england|scotland|wales|new zealand|canada|india|south africa|singapore|ireland|germany|france|japan|china)\b/i;
+const US_ZIP = /\b[A-Z]{2}\s+\d{5}(?:-\d{4})?\b/;
+
+export interface DerivedAddress {
+  country: "AU" | "non_au" | "unknown";
+  state: AustralianState | null;
+  suburb: string | null;
+  postcode: string | null;
+  reason: string | null;
+}
+
+/**
+ * Club.state, suburb, and postcode are null on the current production rows.
+ * The formatted address still contains "Richmond VIC 3121" or a state name.
+ */
+export function deriveAddressLocation(
+  address: string | null | undefined,
+  latitude?: number | null,
+  longitude?: number | null,
+): DerivedAddress {
+  const text = address?.replace(/\s+/g, " ").trim() ?? "";
+  const mentionsAustralia = /\baustralia\b/i.test(text);
+  if (!mentionsAustralia && text && (FOREIGN_COUNTRY.test(text) || US_ZIP.test(text))) {
+    return {
+      country: "non_au",
+      state: null,
+      suburb: null,
+      postcode: null,
+      reason: "Address is outside Australia. The row was left in place.",
+    };
+  }
+  const parsed = parseAustralianAddress(text);
+  const postcode = parsed.postcode ?? findAustralianPostcode(text);
+  const state = parsed.state ?? stateFromAustralianPostcode(postcode);
+  const looksAustralian = mentionsAustralia || state != null;
+
+  if (looksAustralian) {
+    return { country: "AU", state, suburb: parsed.suburb, postcode, reason: null };
+  }
+  if ((text && FOREIGN_COUNTRY.test(text)) || US_ZIP.test(text)) {
+    return {
+      country: "non_au",
+      state: null,
+      suburb: null,
+      postcode: null,
+      reason: "Address is outside Australia. The row was left in place.",
+    };
+  }
+  if (latitude != null && longitude != null && !isAustralianCoordinate(latitude, longitude)) {
+    return {
+      country: "non_au",
+      state: null,
+      suburb: null,
+      postcode: null,
+      reason: "Coordinates are outside Australia. The row was left in place.",
+    };
+  }
+  return { country: "unknown", state: null, suburb: null, postcode: null, reason: null };
+}
+
+const STATE_WORDS: Array<[string, AustralianState]> = [
+  ["australian capital territory", "ACT"],
+  ["new south wales", "NSW"],
+  ["western australia", "WA"],
+  ["south australia", "SA"],
+  ["northern territory", "NT"],
+  ["victoria", "VIC"],
+  ["queensland", "QLD"],
+  ["tasmania", "TAS"],
+  ["nsw", "NSW"],
+  ["qld", "QLD"],
+  ["vic", "VIC"],
+  ["wa", "WA"],
+  ["sa", "SA"],
+  ["tas", "TAS"],
+  ["nt", "NT"],
+  ["act", "ACT"],
+];
+
+function parseAustralianAddress(address: string): AddressParts {
+  const fromCodes = parseAustralianFormattedAddress(address);
+  if (fromCodes.state) return fromCodes;
+  if (!address) return fromCodes;
+  const pattern = STATE_WORDS.map(([word]) => word.replace(/\s+/g, "\\s+")).join("|");
+  const commaForm = new RegExp(String.raw`([^,\d][^,]*?)\s*,\s*(${pattern})\b(?:\s+(\d{4}))?`, "i");
+  const spaceForm = new RegExp(String.raw`(?:,\s*|^)([^,\d]+?)\s+(${pattern})\b(?:\s+(\d{4}))?`, "i");
+  const match = address.match(commaForm) ?? address.match(spaceForm);
+  if (!match) return fromCodes;
+  const word = match[2].toLowerCase().replace(/\s+/g, " ");
+  const state = STATE_WORDS.find(([name]) => name === word)?.[1] ?? null;
+  return {
+    suburb: cleanSuburb(match[1]),
+    state,
+    postcode: normalisePostcode(match[3]),
+    country: /\baustralia\b/i.test(address) ? "AU" : fromCodes.country,
+  };
+}
+
+function findAustralianPostcode(address: string): string | null {
+  const codes = [...address.matchAll(/\b(\d{4})\b/g)]
+    .map((match) => match[1])
+    .filter((code) => stateFromAustralianPostcode(code));
+  return codes.at(-1) ?? null;
+}
+
 /** Rough bounding box covering the states this refresh searches. */
 export function isAustralianCoordinate(latitude: number, longitude: number): boolean {
   return latitude <= -10 && latitude >= -45 && longitude >= 112 && longitude <= 154;

@@ -1,4 +1,5 @@
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { randomBytes } from "node:crypto";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { ApiUsage, NearbyHit, NormalisedPlace } from "./types";
 import { CHECKPOINT_VERSION } from "./types";
@@ -72,10 +73,32 @@ export async function loadCheckpoint(file: string): Promise<Checkpoint | null> {
   }
 }
 
-export async function saveCheckpoint(file: string, checkpoint: Checkpoint): Promise<void> {
+const saveQueues = new Map<string, Promise<void>>();
+
+/**
+ * Saves are queued per file and each attempt uses its own temp name.
+ * Concurrent callers used to share `file.tmp`, so one rename deleted the
+ * file the other save was about to move.
+ */
+export function saveCheckpoint(file: string, checkpoint: Checkpoint): Promise<void> {
+  const previous = saveQueues.get(file) ?? Promise.resolve();
+  const next = previous.catch(() => undefined).then(() => writeCheckpointFile(file, checkpoint));
+  const tracked = next.finally(() => {
+    if (saveQueues.get(file) === tracked) saveQueues.delete(file);
+  });
+  saveQueues.set(file, tracked);
+  return next;
+}
+
+async function writeCheckpointFile(file: string, checkpoint: Checkpoint): Promise<void> {
   checkpoint.updatedAt = new Date().toISOString();
   await mkdir(path.dirname(file), { recursive: true });
-  const temporary = `${file}.tmp`;
-  await writeFile(temporary, JSON.stringify(checkpoint));
-  await rename(temporary, file);
+  const temporary = `${file}.${process.pid}.${randomBytes(6).toString("hex")}.tmp`;
+  try {
+    await writeFile(temporary, JSON.stringify(checkpoint));
+    await rename(temporary, file);
+  } catch (error) {
+    await rm(temporary, { force: true });
+    throw error;
+  }
 }

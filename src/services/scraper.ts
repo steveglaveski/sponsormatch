@@ -299,6 +299,8 @@ const NON_SPONSOR_PATTERNS = [
   /^register$/i,
   /^subscribe$/i,
   /^click\s*here$/i,
+  /opens?\s*(?:in\s*)?(?:a\s*)?new\s*(?:window|tab)/i,
+  /^external\s*link$/i,
   /^read\s*more$/i,
   /^learn\s*more$/i,
   /^view\s*more$/i,
@@ -947,6 +949,19 @@ function cleanSponsorName(rawText: string): string {
   // First decode any URL-encoded characters (e.g., %20 -> space)
   let cleaned = cleanAndDecodeText(rawText);
 
+  // Accessibility and link boilerplate, including "(opens new window)" with no "in".
+  const boilerplate = [
+    /\(\s*opens?(?:\s+in)?(?:\s+a)?\s+new\s+(?:window|tab)\s*\)/gi,
+    /\bopens?(?:\s+in)?(?:\s+a)?\s+new\s+(?:window|tab)\b/gi,
+    /\(\s*external(?:\s+link)?\s*\)/gi,
+    /\bexternal\s+link\b/gi,
+    /\bclick\s+here\b/gi,
+    /\b(?:learn|read)\s+more\b/gi,
+  ];
+  for (const pattern of boilerplate) {
+    cleaned = cleaned.replace(pattern, " ");
+  }
+
   // Remove CMS/CDN hashes (12+ alphanumeric characters) from anywhere in the string
   // e.g., "godfathers logo qmcldza1s5c5de3jrjj5vuwe3gp0cmqtuu7dyzaqkg" → "godfathers logo"
   cleaned = cleaned.replace(/\s+[a-z0-9]{12,}$/i, ""); // trailing hash
@@ -1088,10 +1103,11 @@ function extractCompanyNameFromUrl(url: string): string | null {
     hostname = hostname.replace(/^www\./, "");
 
     // Remove TLD and country codes
-    // e.g., "alanmance.com.au" → "alanmance"
+    // e.g., "alanmance.com.au" → "alanmance", "hola.health" → "hola"
     let name = hostname
-      .replace(/\.(com|net|org|io|co|biz|info)(\.[a-z]{2})?$/i, "")
+      .replace(/\.(com|net|org|io|co|biz|info|health)(\.[a-z]{2})?$/i, "")
       .replace(/\.[a-z]{2,3}$/i, ""); // fallback for other TLDs
+    if (name.includes(".")) name = name.split(".")[0];
 
     // Skip if it's a known non-sponsor domain
     const skipDomains = [
@@ -1236,20 +1252,19 @@ export async function scrapeClubSponsors(
 
     // Deduplicate and apply final validation filter
     result.sponsors = deduplicateSponsors(allSponsors).filter((s) => {
-      // Final name validation
-      if (!s.name || s.name.length < 2 || s.name.length > 100) {
+      let cleanedName = cleanSponsorName(s.name);
+      if (!isValidSponsorName(cleanedName) && s.websiteUrl) {
+        const fromDomain = extractCompanyNameFromUrl(s.websiteUrl);
+        if (fromDomain && isValidSponsorName(fromDomain)) cleanedName = fromDomain;
+      }
+      if (!cleanedName || cleanedName.length < 2 || cleanedName.length > 100) {
         return false;
       }
-
-      // Final check: clean the name one more time and validate
-      const cleanedName = cleanSponsorName(s.name);
       if (!isValidSponsorName(cleanedName)) {
         return false;
       }
 
-      // Update the sponsor name to the cleaned version
       s.name = cleanedName;
-
       return true;
     });
   } catch (error) {

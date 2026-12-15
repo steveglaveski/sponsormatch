@@ -136,6 +136,7 @@ export interface PlannedWrite {
     | "place_not_found"
     | "ambiguous"
     | "non_australian"
+    | "non_au"
     | "scrape_error";
   id: string | null;
   fields: FieldChange[];
@@ -147,6 +148,13 @@ export interface PlannedWrite {
   link?: LinkSet;
   /** Stable key so a resumed run reuses the same generated id. */
   planKey?: string;
+}
+
+export interface ExcludedPlace {
+  placeId: string;
+  name: string;
+  reason: string;
+  types: string[];
 }
 
 export interface HunterTarget {
@@ -180,6 +188,8 @@ export interface RefreshReport {
   estimatedCostUsd: CostEstimate;
   schemaRecommendations: Array<{ table: string; change: string; reason: string }>;
   writes: PlannedWrite[];
+  /** Places rejected before insert, with the reason. */
+  excluded: ExcludedPlace[];
   hunterQueue: HunterTarget[];
   notes: string[];
   applyErrors: string[];

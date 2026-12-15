@@ -5,6 +5,7 @@ import { HELP, UsageError, filterFingerprint, parseArgs, type RefreshArgs } from
 import { isMutating, rememberReturnedId, remapWrite, sortWrites, statementFor, type IdMaps } from "./apply";
 import { emptyCheckpoint, loadCheckpoint, saveCheckpoint, type CachedScrape, type Checkpoint } from "./checkpoint";
 import { explainDatabaseError, withDatabase, type RefreshDatabase } from "./db";
+import { considerPlace, exclusionReason } from "./club-quality";
 import { centresFor, cellKey, queriesFor, type SearchCentre, type SportQuery } from "./grid";
 import {
   fetchPlaceDetails,
@@ -25,16 +26,18 @@ import {
   planExistingClub,
   planHunterTargets,
   planNewClub,
+  planNonAuClub,
   planScrapedSponsor,
   planSeasonLinks,
   selectPendingClubs,
   sponsorPlanKey,
   summariseCounts,
 } from "./match";
-import { canonicalWebsite, normaliseState } from "./normalise";
+import { canonicalWebsite, deriveAddressLocation, normaliseState } from "./normalise";
+import { isGoverningBodyWebsite, sanitiseSponsorIdentity } from "./sponsors";
 import { RateLimiter } from "./rate-limit";
 import { buildReport, readReport, writeReportFiles } from "./report";
-import type { ApiUsage, ExistingClub, ExistingLink, ExistingSponsor, HunterTarget, NormalisedPlace, PlannedWrite } from "./types";
+import type { ApiUsage, ExcludedPlace, ExistingClub, ExistingLink, ExistingSponsor, HunterTarget, NormalisedPlace, PlannedWrite } from "./types";
 import { SEASON_LABEL } from "./types";
 
 interface ClubWork {
@@ -103,6 +106,10 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv = process.env)
     throw new Error(explainDatabaseError(error));
   }
   log(`Loaded ${clubs.length} clubs, ${sponsors.length} sponsors, ${links.length} sponsorship links.`);
+  const nonAuClubs = clubs.filter(
+    (club) => deriveAddressLocation(club.address, club.latitude, club.longitude).country === "non_au",
+  );
+  log(`${nonAuClubs.length} clubs have an address outside Australia. They are flagged and not deleted.`);
 
   const index = new ClubIndex(clubs);
   const sponsorIndex = new SponsorIndex(sponsors);
@@ -123,7 +130,7 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv = process.env)
     limiter,
   };
   const work: ClubWork[] = [];
-  const reportWrites: PlannedWrite[] = [];
+  const reportWrites: PlannedWrite[] = nonAuClubs.map((club) => planNonAuClub(club));
   const toResolve: string[] = [];
   let unchanged = 0;
 
@@ -145,8 +152,9 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv = process.env)
   }
 
   let discovered = 0;
+  let excluded: ExcludedPlace[] = [];
   if (!args.skipDiscovery) {
-    discovered = await discoverClubs({
+    const discovery = await discoverClubs({
       args,
       google,
       checkpoint,
@@ -158,6 +166,8 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv = process.env)
       runUsage,
       queueSave,
     });
+    discovered = discovery.accepted;
+    excluded = discovery.excluded;
   }
 
   const extraNotes: string[] = [];
@@ -247,6 +257,7 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv = process.env)
     seasonYear: args.seasonYear,
     runOptions: publicOptions(args),
     writes: reportWrites,
+    excluded,
     summary,
     apiUsage: runUsage,
     hunterQueue: args.enrichContacts ? hunterQueue : [],
@@ -256,7 +267,7 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv = process.env)
   const stamp = nowIso.replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
   const paths = await writeReportFiles(args.reportDir, stamp, report);
   log(
-    `Clubs updated ${summary.clubsUpdated}, inserted ${summary.clubsInserted}, flagged closed ${summary.clubsFlaggedClosed}, new discoveries planned ${discovered}.`,
+    `Clubs updated ${summary.clubsUpdated}, inserted ${summary.clubsInserted}, flagged closed ${summary.clubsFlaggedClosed}, new discoveries planned ${discovered}, excluded ${excluded.length}, non-AU ${nonAuClubs.length}.`,
   );
   log(
     `This run called Nearby ${runUsage.nearbySearch}, Text ${runUsage.textSearch}, Details ${runUsage.placeDetails}. ` +
@@ -394,20 +405,24 @@ async function discoverClubs(options: {
   toResolve: string[];
   runUsage: ApiUsage;
   queueSave: () => void;
-}): Promise<number> {
+}): Promise<{ accepted: number; excluded: ExcludedPlace[] }> {
   const centres = centresFor(options.args.states);
   const queries = queriesFor(options.args.sports);
   const limit = options.args.discoveryLimit;
   const plannedIds = new Set(options.work.map((item) => item.id));
+  const seenPlaceIds = new Set<string>();
+  const excluded: ExcludedPlace[] = [];
   let accepted = 0;
   log(`Discovery grid: ${centres.length} centres x ${queries.length} keywords x ${options.args.pages} page(s).`);
 
   for (const centre of centres) {
     for (const query of queries) {
-      if (limit != null && accepted >= limit) return accepted;
+      if (limit != null && accepted >= limit) return { accepted, excluded };
       const hits = await cellHits(centre, query, options);
       for (const hit of hits) {
-        if (limit != null && accepted >= limit) return accepted;
+        if (limit != null && accepted >= limit) return { accepted, excluded };
+        const decision = considerPlace(hit, seenPlaceIds);
+        if (decision.action === "duplicate") continue;
         const classification = classifyDiscoveryHit(hit, options.index, options.resolvedPlaceIds);
         if (classification === "permanently_closed") {
           options.reportWrites.push(
@@ -422,9 +437,20 @@ async function discoverClubs(options: {
           continue;
         }
         if (classification !== "candidate") continue;
+        if (decision.action === "exclude") {
+          excluded.push({ placeId: hit.placeId, name: hit.name, reason: decision.reason, types: hit.types });
+          options.toResolve.push(hit.placeId);
+          continue;
+        }
         const place = await cachedOrFetchDetails(hit.placeId, options.google, options.checkpoint, options.runUsage, options.queueSave);
         if (!place) {
           options.toResolve.push(hit.placeId);
+          continue;
+        }
+        const detailedReason = exclusionReason(place.name, place.types.length > 0 ? place.types : hit.types);
+        if (detailedReason) {
+          excluded.push({ placeId: place.placeId, name: place.name, reason: detailedReason, types: place.types });
+          options.toResolve.push(place.placeId);
           continue;
         }
         const state = normaliseState(place.state);
@@ -508,7 +534,7 @@ async function discoverClubs(options: {
       }
     }
   }
-  return accepted;
+  return { accepted, excluded };
 }
 
 async function cellHits(
@@ -570,7 +596,7 @@ async function scrapeAndPlanSponsors(options: {
 }): Promise<string[]> {
   const notes: string[] = [];
   let missingWebsite = 0;
-  const targets = options.work.filter((item) => item.website);
+  const targets = options.work.filter((item) => item.website && !isGoverningBodyWebsite(item.website));
   log(`Scraping sponsor pages for ${targets.length} clubs with a website.`);
   await mapPool(targets, options.args.scrapeConcurrency, async (item) => {
     const website = item.website as string;
@@ -604,6 +630,11 @@ async function scrapeAndPlanSponsors(options: {
   for (const item of options.work) {
     if (!item.website) {
       missingWebsite += 1;
+      continue;
+    }
+    if (isGoverningBodyWebsite(item.website)) {
+      const label = item.existing?.name ?? item.place?.name ?? item.id;
+      notes.push(`${label}: skipped sponsor scrape because the website is a national or state governing body.`);
       continue;
     }
     const snapshot = options.checkpoint.scrapesByClubId[item.id];
@@ -641,8 +672,11 @@ async function scrapeAndPlanSponsors(options: {
     const matched: Array<{ sponsorId: string; tier?: string | null; sourceUrl?: string | null }> = [];
     let unresolved = false;
     for (const scraped of snapshot.sponsors) {
-      const key = sponsorPlanKey(scraped.name, canonicalWebsite(scraped.websiteUrl));
-      const planned = planScrapedSponsor(scraped, options.sponsorIndex, linkedIds, stableId(options.checkpoint, `sponsor:${key}`));
+      const cleaned = sanitiseSponsorIdentity(scraped.name, scraped.websiteUrl);
+      if (!cleaned) continue;
+      const scrapedSponsor = { ...scraped, name: cleaned.name, websiteUrl: cleaned.website ?? scraped.websiteUrl };
+      const key = sponsorPlanKey(scrapedSponsor.name, canonicalWebsite(scrapedSponsor.websiteUrl));
+      const planned = planScrapedSponsor(scrapedSponsor, options.sponsorIndex, linkedIds, stableId(options.checkpoint, `sponsor:${key}`));
       if (planned.write) options.reportWrites.push(planned.write);
       if (planned.note) notes.push(planned.note);
       if (planned.unresolved) unresolved = true;
@@ -813,6 +847,7 @@ function standardNotes(args: RefreshArgs, checkpoint: Checkpoint): string[] {
     "Hunter is not called during a dry-run. --apply --enrich-contacts spends at most --hunter-cap Hunter requests.",
     `Sweep totals so far, including earlier resumed calls: Nearby ${checkpoint.sweepApiUsage.nearbySearch}, Text ${checkpoint.sweepApiUsage.textSearch}, Details ${checkpoint.sweepApiUsage.placeDetails}.`,
     "Monthly Google free caps are shared with the live app. The with-cap estimate assumes this run is the first billable Places usage of the month.",
+    "The checkpoint caches Places and scrape responses. Pass --fresh to ignore that cache and call the APIs again.",
   ];
 }
 
