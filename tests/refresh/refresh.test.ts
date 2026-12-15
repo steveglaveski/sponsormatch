@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { filterFingerprint, parseArgs, UsageError } from "../../scripts/refresh/args";
 import { emptyCheckpoint, saveCheckpoint } from "../../scripts/refresh/checkpoint";
-import { considerPlace, exclusionReason } from "../../scripts/refresh/club-quality";
+import { considerPlace, exclusionReason, suspectNonClubReason } from "../../scripts/refresh/club-quality";
 import { statementFor } from "../../scripts/refresh/apply";
 import { estimateGoogleCost } from "../../scripts/refresh/cost";
 import { discoveryRequestCount, everyStateHasACentre, SEARCH_CENTRES, SPORT_QUERIES } from "../../scripts/refresh/grid";
@@ -47,7 +47,7 @@ import {
   phonesEquivalent,
   stateFromAustralianPostcode,
 } from "../../scripts/refresh/normalise";
-import { isGoverningBodyWebsite, sanitiseSponsorIdentity } from "../../scripts/refresh/sponsors";
+import { decideSponsor, isGoverningBodyWebsite, sanitiseSponsorIdentity } from "../../scripts/refresh/sponsors";
 import { RateLimiter } from "../../scripts/refresh/rate-limit";
 import { writesToCsv } from "../../scripts/refresh/report";
 import { assertSafeSql, buildClubInsert, buildClubUpdate, buildSponsorUpdate, SELECT_CLUBS } from "../../scripts/refresh/sql";
@@ -466,10 +466,18 @@ describe("new club quality and sponsor names", () => {
       ["CrickZilla", [], "name is not club-like"],
       ["Richmond Cricket Club", ["stadium", "point_of_interest"], null],
       ["Hawthorn CC", [], null],
+      ["Geelong West Giants", [], null],
+      ["Belmont Lions Sports Club @ Winter Reserve", ["park"], null],
+      ["PA Reserve Cricket Oval", [], "name looks like a reserve"],
     ];
     for (const [name, types, reason] of cases) {
       assert.equal(exclusionReason(name, types), reason, name);
     }
+    assert.equal(exclusionReason("Westside", ["sports_club"]), null);
+    assert.equal(exclusionReason("Westside", [], "https://westside.play-cricket.com.au"), null);
+    assert.equal(suspectNonClubReason("PA Reserve Cricket Oval"), "name looks like a reserve");
+    assert.equal(suspectNonClubReason("Geelong West Giants"), null);
+    assert.equal(suspectNonClubReason("Richmond Cricket Club"), null);
   });
 
   it("dedupes a repeated place id inside one run", () => {
@@ -497,6 +505,20 @@ describe("new club quality and sponsor names", () => {
     });
     assert.equal(isGoverningBodyWebsite("https://www.cricket.com.au/sponsors"), true);
     assert.equal(isGoverningBodyWebsite("https://carlton.cricket.com.au"), false);
+
+    const club = "Collendina Cobras Cricket Club";
+    assert.equal(
+      decideSponsor("Collendina Cobras with a fierce cobra and bold text.", "https://cdn.example/logo.png", club).reason,
+      "name looks like a sentence",
+    );
+    assert.equal(decideSponsor("Logo of Mission Foods", "https://missionfoods.com").reason, "name starts with Logo of");
+    assert.equal(decideSponsor("Collendina Cobras home ground", null, club).reason, "name contains the club name");
+    for (const body of ["Cricket Australia", "Cricket Victoria", "Football Victoria", "Geelong Cricket Association", "Good Sports", "AFL", "NRL"]) {
+      const decision = decideSponsor(body, "https://cricket.com.au", club);
+      assert.equal(decision.action, "exclude", body);
+      assert.equal(decision.reason, "governing body or program");
+    }
+    assert.equal(decideSponsor("Bendigo Bank", "https://bendigobank.com.au", club).action, "keep");
   });
 });
 

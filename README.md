@@ -143,7 +143,9 @@ Places calls at 5 per second are about 20–40 minutes for a full club refresh. 
 - Closed clubs remain visible in the product until `businessStatus` exists.
 - The checkpoint caches API responses until you pass `--fresh`. A second dry run is not a new Google pull.
 - Clubs with a null `state` are matched from the address (`Richmond VIC 3121` or a state name) and from Australian postcode ranges. Addresses outside Australia are reported as `non_au` and left in the database.
-- Places that are hotels, restaurants, stadiums, academies, or governing bodies are listed under `excluded` and are not inserted.
+- Places that are hotels, restaurants, stadiums, academies, or governing bodies are listed under `excluded` and are not inserted. Team names such as Giants or Lions are kept, and "Sports Club @ Winter Reserve" is still a club.
+- Governing bodies and programs scraped as partners (Cricket Australia, Cricket Victoria, Good Sports, AFL, NRL) are listed under `excludedSponsors` and are not inserted. Alt-text names are rejected.
+- Existing rows that look like grounds, such as "PA Reserve Cricket Oval", are reported as `suspect_non_club` and are not deleted.
 
 ## Deploy
 

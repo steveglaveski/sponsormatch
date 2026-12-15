@@ -30,7 +30,6 @@ const NAME_EXCLUDES: Array<{ reason: string; pattern: RegExp }> = [
   { reason: "name looks like an indoor centre", pattern: /\bindoor\b/i },
   { reason: "name looks like a hotel", pattern: /\b(hotel|motel|inn)\b/i },
   { reason: "name looks like a restaurant or bar", pattern: /\b(restaurant|cafe|café|bistro|tavern|brewery)\b/i },
-  { reason: "name looks like a reserve", pattern: /\breserve\b/i },
   { reason: "name looks like a stand", pattern: /\bstand\b/i },
   { reason: "name looks like a pitch", pattern: /\bpitch\b/i },
   {
@@ -40,8 +39,24 @@ const NAME_EXCLUDES: Array<{ reason: string; pattern: RegExp }> = [
   },
 ];
 
+/** Ground words. A club token in the name beats these, including "Club @ Winter Reserve". */
+const VENUE_WORD = /\b(reserve|oval|park)\b/i;
+
 const CLUB_TOKEN =
   /\b(club|clubs|cc|fc|afc|sc|united|juniors?|association|slsc|rlfc|rufc)\b/i;
+
+/** Team nicknames. "Geelong West Giants" is a club even without the word Club. */
+const TEAM_SUFFIX =
+  /\b(giants|bears|cobras|tigers|lions|hawks|magpies|cats|bombers|saints|demons|eagles|crows|swans|bulldogs|dragons|sharks|panthers|warriors|raiders|knights|titans|broncos|dolphins|roosters|scorpions|vipers|jets|falcons|hornets|rams|bulls|wolves|foxes|devils|pirates|mariners|phoenix|kangaroos|roos|emus|comets|redbacks|hurricanes|scorchers|renegades|bushrangers|rebels|waratahs|brumbies|rabbitohs|sea\s+eagles)\b/i;
+
+const SPORTS_CLUB_TYPES = new Set([
+  "sports_club",
+  "sports_complex",
+  "athletic_field",
+  "sports_activity_location",
+]);
+
+const CLUB_WEBSITE = /club|play-?cricket|mygameday|sports?club|sportingclub/i;
 
 export function considerPlace(
   hit: { placeId: string; name: string; types?: string[] | null },
@@ -54,18 +69,54 @@ export function considerPlace(
   return { action: "keep" };
 }
 
-export function exclusionReason(name: string, types: string[] | null | undefined): string | null {
+/** Text before "@" so "Sports Club @ Winter Reserve" is judged as a club. */
+export function nameBeforeAt(name: string): string {
+  return name.split("@")[0]?.trim() || name.trim();
+}
+
+export function websiteLooksLikeClub(website: string | null | undefined): boolean {
+  if (!website) return false;
+  try {
+    const host = new URL(website.startsWith("http") ? website : `https://${website}`).hostname.replace(/^www\./, "");
+    return CLUB_WEBSITE.test(host) || host.endsWith(".club");
+  } catch {
+    return CLUB_WEBSITE.test(website);
+  }
+}
+
+export function exclusionReason(
+  name: string,
+  types: string[] | null | undefined,
+  website?: string | null,
+): string | null {
   const placeTypes = types ?? [];
+  const judged = nameBeforeAt(name);
   const hard = placeTypes.find((type) => HARD_PLACE_TYPES.includes(type));
   if (hard) return `places type ${hard}`;
 
   for (const rule of NAME_EXCLUDES) {
-    if (rule.pattern.test(name)) return rule.reason;
+    if (rule.pattern.test(judged)) return rule.reason;
   }
+
+  const clubNamed = CLUB_TOKEN.test(judged);
+  if (!clubNamed && VENUE_WORD.test(judged)) return "name looks like a reserve";
+
+  const clubLike =
+    clubNamed ||
+    TEAM_SUFFIX.test(judged) ||
+    placeTypes.some((type) => SPORTS_CLUB_TYPES.has(type)) ||
+    websiteLooksLikeClub(website);
 
   const specific = placeTypes.filter((type) => !GENERIC_TYPES.has(type));
   const venueOnly = specific.length > 0 && specific.every((type) => VENUE_TYPES.has(type));
-  if (venueOnly && !CLUB_TOKEN.test(name)) return "stadium or ground without a club name";
-  if (!CLUB_TOKEN.test(name)) return "name is not club-like";
+  if (venueOnly && !clubLike) return "stadium or ground without a club name";
+  if (!clubLike) return "name is not club-like";
   return null;
+}
+
+/** Existing rows such as "PA Reserve Cricket Oval". Report only; nothing is deleted. */
+export function suspectNonClubReason(name: string): string | null {
+  const reason = exclusionReason(name, [], null);
+  if (!reason || reason === "name is not club-like") return null;
+  return reason;
 }

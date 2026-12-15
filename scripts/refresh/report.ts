@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { estimateGoogleCost } from "./cost";
-import type { ApiUsage, ExcludedPlace, HunterTarget, PlannedWrite, RefreshReport, RefreshSummary } from "./types";
+import type { ApiUsage, ExcludedPlace, ExcludedSponsor, HunterTarget, PlannedWrite, RefreshReport, RefreshSummary } from "./types";
 import { REPORT_VERSION, SEASON_LABEL } from "./types";
 
 export const SCHEMA_RECOMMENDATIONS = [
@@ -20,6 +20,7 @@ export function buildReport(options: {
   runOptions: Record<string, unknown>;
   writes: PlannedWrite[];
   excluded?: ExcludedPlace[];
+  excludedSponsors?: ExcludedSponsor[];
   summary: RefreshSummary;
   apiUsage: ApiUsage;
   hunterQueue: HunterTarget[];
@@ -39,6 +40,7 @@ export function buildReport(options: {
     schemaRecommendations: SCHEMA_RECOMMENDATIONS,
     writes: options.writes,
     excluded: options.excluded ?? [],
+    excludedSponsors: options.excludedSponsors ?? [],
     hunterQueue: options.hunterQueue,
     notes: options.notes,
     applyErrors: options.applyErrors,
@@ -90,5 +92,6 @@ export function readReport(raw: string): RefreshReport {
   }
   if (!Array.isArray(parsed.writes)) throw new Error("Report is missing writes.");
   if (!Array.isArray(parsed.excluded)) parsed.excluded = [];
+  if (!Array.isArray(parsed.excludedSponsors)) parsed.excludedSponsors = [];
   return parsed;
 }

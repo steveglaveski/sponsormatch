@@ -26,7 +26,8 @@ const ACTION_ORDER: Record<PlannedWrite["action"], number> = {
   ambiguous: 7,
   non_australian: 8,
   non_au: 9,
-  scrape_error: 10,
+  suspect_non_club: 10,
+  scrape_error: 11,
 };
 
 export function isMutating(write: PlannedWrite): boolean {

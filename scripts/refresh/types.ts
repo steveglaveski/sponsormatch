@@ -137,6 +137,7 @@ export interface PlannedWrite {
     | "ambiguous"
     | "non_australian"
     | "non_au"
+    | "suspect_non_club"
     | "scrape_error";
   id: string | null;
   fields: FieldChange[];
@@ -155,6 +156,14 @@ export interface ExcludedPlace {
   name: string;
   reason: string;
   types: string[];
+}
+
+export interface ExcludedSponsor {
+  name: string;
+  reason: string;
+  clubId: string;
+  clubName: string;
+  website: string | null;
 }
 
 export interface HunterTarget {
@@ -190,6 +199,8 @@ export interface RefreshReport {
   writes: PlannedWrite[];
   /** Places rejected before insert, with the reason. */
   excluded: ExcludedPlace[];
+  /** Scraped partners that are governing bodies, programs, or junk names. Not inserted. */
+  excludedSponsors: ExcludedSponsor[];
   hunterQueue: HunterTarget[];
   notes: string[];
   applyErrors: string[];

@@ -5,7 +5,7 @@ import { HELP, UsageError, filterFingerprint, parseArgs, type RefreshArgs } from
 import { isMutating, rememberReturnedId, remapWrite, sortWrites, statementFor, type IdMaps } from "./apply";
 import { emptyCheckpoint, loadCheckpoint, saveCheckpoint, type CachedScrape, type Checkpoint } from "./checkpoint";
 import { explainDatabaseError, withDatabase, type RefreshDatabase } from "./db";
-import { considerPlace, exclusionReason } from "./club-quality";
+import { considerPlace, exclusionReason, suspectNonClubReason } from "./club-quality";
 import { centresFor, cellKey, queriesFor, type SearchCentre, type SportQuery } from "./grid";
 import {
   fetchPlaceDetails,
@@ -34,10 +34,10 @@ import {
   summariseCounts,
 } from "./match";
 import { canonicalWebsite, deriveAddressLocation, normaliseState } from "./normalise";
-import { isGoverningBodyWebsite, sanitiseSponsorIdentity } from "./sponsors";
+import { decideSponsor, isGoverningBodyWebsite } from "./sponsors";
 import { RateLimiter } from "./rate-limit";
 import { buildReport, readReport, writeReportFiles } from "./report";
-import type { ApiUsage, ExcludedPlace, ExistingClub, ExistingLink, ExistingSponsor, HunterTarget, NormalisedPlace, PlannedWrite } from "./types";
+import type { ApiUsage, ExcludedPlace, ExcludedSponsor, ExistingClub, ExistingLink, ExistingSponsor, HunterTarget, NormalisedPlace, PlannedWrite } from "./types";
 import { SEASON_LABEL } from "./types";
 
 interface ClubWork {
@@ -110,6 +110,14 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv = process.env)
     (club) => deriveAddressLocation(club.address, club.latitude, club.longitude).country === "non_au",
   );
   log(`${nonAuClubs.length} clubs have an address outside Australia. They are flagged and not deleted.`);
+  const suspectClubs = clubs.filter((club) => {
+    if (args.sports?.length && club.sport && !args.sports.includes(club.sport)) return false;
+    if (args.sports?.length && !club.sport && !args.sports.some((sport) => club.name.toLowerCase().includes(sport.toLowerCase()))) {
+      return false;
+    }
+    return suspectNonClubReason(club.name) != null;
+  });
+  log(`${suspectClubs.length} existing clubs look like grounds or other non-clubs. They are flagged and not deleted.`);
 
   const index = new ClubIndex(clubs);
   const sponsorIndex = new SponsorIndex(sponsors);
@@ -130,7 +138,18 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv = process.env)
     limiter,
   };
   const work: ClubWork[] = [];
-  const reportWrites: PlannedWrite[] = nonAuClubs.map((club) => planNonAuClub(club));
+  const reportWrites: PlannedWrite[] = [
+    ...nonAuClubs.map((club) => planNonAuClub(club)),
+    ...suspectClubs.map((club) => ({
+      entity: "club" as const,
+      action: "suspect_non_club" as const,
+      id: club.id,
+      fields: [],
+      flags: ["suspect_non_club"],
+      planKey: club.id,
+      note: `${suspectNonClubReason(club.name)}. The row was left in place.`,
+    })),
+  ];
   const toResolve: string[] = [];
   let unchanged = 0;
 
@@ -153,6 +172,7 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv = process.env)
 
   let discovered = 0;
   let excluded: ExcludedPlace[] = [];
+  let excludedSponsors: ExcludedSponsor[] = [];
   if (!args.skipDiscovery) {
     const discovery = await discoverClubs({
       args,
@@ -172,18 +192,18 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv = process.env)
 
   const extraNotes: string[] = [];
   if (!args.skipSponsors) {
-    extraNotes.push(
-      ...(await scrapeAndPlanSponsors({
-        args,
-        work,
-        links,
-        sponsorIndex,
-        checkpoint,
-        reportWrites,
-        queueSave,
-        nowIso,
-      })),
-    );
+    const scraped = await scrapeAndPlanSponsors({
+      args,
+      work,
+      links,
+      sponsorIndex,
+      checkpoint,
+      reportWrites,
+      queueSave,
+      nowIso,
+    });
+    extraNotes.push(...scraped.notes);
+    excludedSponsors = scraped.excludedSponsors;
   }
 
   for (const item of work) {
@@ -258,6 +278,7 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv = process.env)
     runOptions: publicOptions(args),
     writes: reportWrites,
     excluded,
+    excludedSponsors,
     summary,
     apiUsage: runUsage,
     hunterQueue: args.enrichContacts ? hunterQueue : [],
@@ -267,7 +288,7 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv = process.env)
   const stamp = nowIso.replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
   const paths = await writeReportFiles(args.reportDir, stamp, report);
   log(
-    `Clubs updated ${summary.clubsUpdated}, inserted ${summary.clubsInserted}, flagged closed ${summary.clubsFlaggedClosed}, new discoveries planned ${discovered}, excluded ${excluded.length}, non-AU ${nonAuClubs.length}.`,
+    `Clubs updated ${summary.clubsUpdated}, inserted ${summary.clubsInserted}, flagged closed ${summary.clubsFlaggedClosed}, new discoveries planned ${discovered}, excluded ${excluded.length}, excluded sponsors ${excludedSponsors.length}, suspect non-clubs ${suspectClubs.length}, non-AU ${nonAuClubs.length}.`,
   );
   log(
     `This run called Nearby ${runUsage.nearbySearch}, Text ${runUsage.textSearch}, Details ${runUsage.placeDetails}. ` +
@@ -447,7 +468,11 @@ async function discoverClubs(options: {
           options.toResolve.push(hit.placeId);
           continue;
         }
-        const detailedReason = exclusionReason(place.name, place.types.length > 0 ? place.types : hit.types);
+        const detailedReason = exclusionReason(
+          place.name,
+          place.types.length > 0 ? place.types : hit.types,
+          place.website,
+        );
         if (detailedReason) {
           excluded.push({ placeId: place.placeId, name: place.name, reason: detailedReason, types: place.types });
           options.toResolve.push(place.placeId);
@@ -593,8 +618,9 @@ async function scrapeAndPlanSponsors(options: {
   reportWrites: PlannedWrite[];
   queueSave: () => void;
   nowIso: string;
-}): Promise<string[]> {
+}): Promise<{ notes: string[]; excludedSponsors: ExcludedSponsor[] }> {
   const notes: string[] = [];
+  const excludedSponsors: ExcludedSponsor[] = [];
   let missingWebsite = 0;
   const targets = options.work.filter((item) => item.website && !isGoverningBodyWebsite(item.website));
   log(`Scraping sponsor pages for ${targets.length} clubs with a website.`);
@@ -671,10 +697,20 @@ async function scrapeAndPlanSponsors(options: {
     const linkedIds = new Set(options.links.filter((link) => link.clubId === item.id).map((link) => link.sponsorId));
     const matched: Array<{ sponsorId: string; tier?: string | null; sourceUrl?: string | null }> = [];
     let unresolved = false;
+    const clubName = item.existing?.name ?? item.place?.name ?? "";
     for (const scraped of snapshot.sponsors) {
-      const cleaned = sanitiseSponsorIdentity(scraped.name, scraped.websiteUrl);
-      if (!cleaned) continue;
-      const scrapedSponsor = { ...scraped, name: cleaned.name, websiteUrl: cleaned.website ?? scraped.websiteUrl };
+      const decision = decideSponsor(scraped.name, scraped.websiteUrl, clubName);
+      if (decision.action === "exclude") {
+        excludedSponsors.push({
+          name: scraped.name,
+          reason: decision.reason ?? "excluded",
+          clubId: item.id,
+          clubName,
+          website: decision.website,
+        });
+        continue;
+      }
+      const scrapedSponsor = { ...scraped, name: decision.name, websiteUrl: decision.website ?? scraped.websiteUrl };
       const key = sponsorPlanKey(scrapedSponsor.name, canonicalWebsite(scrapedSponsor.websiteUrl));
       const planned = planScrapedSponsor(scrapedSponsor, options.sponsorIndex, linkedIds, stableId(options.checkpoint, `sponsor:${key}`));
       if (planned.write) options.reportWrites.push(planned.write);
@@ -702,7 +738,7 @@ async function scrapeAndPlanSponsors(options: {
   if (missingWebsite > 0) {
     notes.push(`${missingWebsite} clubs have no website, so their sponsors were not scraped.`);
   }
-  return notes;
+  return { notes, excludedSponsors };
 }
 
 function hunterQueueFor(
