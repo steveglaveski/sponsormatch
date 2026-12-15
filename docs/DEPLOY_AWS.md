@@ -1,6 +1,6 @@
 # Deploy SponsorMatch on AWS
 
-The app can run as a Docker container on [AWS App Runner](https://aws.amazon.com/apprunner/) or ECS Fargate. The Vercel project is unchanged: `vercel.json` still builds with `npm run vercel-build` (`prisma generate && next build`), and a normal build does not emit the standalone bundle.
+The app can run as a Docker container on [AWS App Runner](https://aws.amazon.com/apprunner/) or ECS Fargate. For Next.js SSR from the GitHub repository, without a container, see [DEPLOY_AMPLIFY.md](DEPLOY_AMPLIFY.md). The Vercel project is unchanged: `vercel.json` still builds with `npm run vercel-build` (`prisma generate && next build`), and a normal build does not emit the standalone bundle.
 
 App Runner's `apprunner.yaml` is for a service that builds from a Git repository. This deploy uses an image in ECR instead, so the repo does not contain an `apprunner.yaml`. A file at the repo root would steer a source-based service away from the image.
 

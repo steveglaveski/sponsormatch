@@ -34,3 +34,5 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 Vercel stays supported. `vercel.json` sets the build command to `npm run vercel-build` (`prisma generate && next build`).
 
 AWS App Runner and ECS use the Docker image. See [docs/DEPLOY_AWS.md](docs/DEPLOY_AWS.md).
+
+AWS Amplify Hosting (Next.js SSR from GitHub) uses [docs/DEPLOY_AMPLIFY.md](docs/DEPLOY_AMPLIFY.md).

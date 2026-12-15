@@ -3,12 +3,12 @@
 
 generator client {
   provider      = "prisma-client-js"
-  // `native` is the platform that runs `prisma generate` (local dev, Vercel,
-  // and the Docker build stage). `debian-openssl-3.0.x` is the OpenSSL 3
-  // engine for the bookworm image used on App Runner and ECS. Vercel keeps
-  // using the engine generated on its own builders; the extra target is only
-  // loaded when the process is actually running on Debian.
-  binaryTargets = ["native", "debian-openssl-3.0.x"]
+  // `native` matches the machine that runs `prisma generate`.
+  // debian-openssl-3.0.x: the bookworm image (App Runner and ECS).
+  // rhel-openssl-3.0.x: Amazon Linux 2023, which is Amplify Hosting's SSR
+  // compute. Prisma loads only the engine that matches the process, so the
+  // extra binaries are unused on Vercel, Debian, and local dev.
+  binaryTargets = ["native", "debian-openssl-3.0.x", "rhel-openssl-3.0.x"]
 }
 
 datasource db {

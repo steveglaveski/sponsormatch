@@ -1,8 +1,9 @@
 import type { NextConfig } from "next";
 
-// Standalone output is for the Docker image (App Runner and ECS). Vercel does
-// not use this mode; its builder traces files itself. The image build sets
-// DOCKER_BUILD=true. A normal `next build` / `vercel-build` leaves it unset.
+// Standalone output is for the Docker image (App Runner and ECS). Vercel and
+// Amplify Hosting run a normal `next build` and do not use this mode. The
+// image build sets DOCKER_BUILD=true. Leave that variable unset everywhere
+// else. Amplify in particular deploys the `.next` directory, not standalone.
 const dockerBuild = process.env.DOCKER_BUILD === "true";
 
 const nextConfig: NextConfig = {
